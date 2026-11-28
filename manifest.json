@@ -1,0 +1,14 @@
+{
+  "name": "Incinerator Monitor",
+  "short_name": "Incinerator",
+  "description": "Read-only monitoring and fault finding for the Afterburner TO-H1",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121820",
+  "theme_color": "#1d2733",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

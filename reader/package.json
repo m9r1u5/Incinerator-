@@ -1,0 +1,15 @@
+{
+  "name": "incinerator-reader",
+  "version": "0.1.0",
+  "description": "Read-only reader for the Afterburner TO-H1 Siemens S7-300 PLC. Serves the Incinerator Monitor app and live data.",
+  "main": "reader.js",
+  "bin": "reader.js",
+  "scripts": {
+    "start": "node reader.js"
+  },
+  "dependencies": {
+    "nodes7": "^0.3.0"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}

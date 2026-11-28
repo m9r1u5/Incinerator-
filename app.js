@@ -1,0 +1,494 @@
+/*
+ * Incinerator Monitor - app logic
+ * Read-only monitoring of the Afterburner TO-H1. Data comes from the reader
+ * program (GET api/data) or, when it is not reachable, from the demo simulator.
+ */
+(function () {
+  "use strict";
+  var T = window.TAGS;
+  var POLL_MS = 1000;
+  var DEFAULT_PIN = "1008";
+
+  // ---------- small helpers ----------
+  function $(id) { return document.getElementById(id); }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function b(x) { return x === true || x === 1 || x === "1" ? 1 : (x === false || x === 0 || x === "0" ? 0 : null); }
+  function fmt(n, d) { return (typeof n === "number" && isFinite(n)) ? n.toFixed(d) : "---"; }
+  function bit(byteVal, n) { return (typeof byteVal === "number") ? ((byteVal >> n) & 1) : null; }
+  function timeStr(t) { var d = new Date(t); return d.toLocaleDateString() + " " + d.toLocaleTimeString(); }
+  var A = {}; T.ANALOGS.forEach(function (a) { A[a.id] = a; });
+
+  // ---------- state ----------
+  var V = {};                // current values
+  var mode = "starting";     // live | demo | down
+  var srcPref = store("srcPref") || "auto";
+  var liveFails = 0, liveEverOk = false;
+  var admin = false;
+  var alarmState = {};       // id -> since timestamp
+  var history = [];
+  try { history = JSON.parse(store("alarmHist") || "[]"); } catch (e) { history = []; }
+  var pumpMismatchSince = {};
+
+  // ---------- data source ----------
+  function poll() {
+    if (srcPref === "demo") { useDemo(); return schedule(); }
+    var ctrl = ("AbortController" in window) ? new AbortController() : null;
+    var to = setTimeout(function () { if (ctrl) ctrl.abort(); }, 2500);
+    fetch("api/data", { cache: "no-store", signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+      .then(function (d) {
+        clearTimeout(to);
+        liveFails = 0; liveEverOk = true;
+        if (d.connected) { mode = "live"; setValues(d.values || {}); }
+        else { mode = "down"; setConn("down", "Reader OK, PLC not connected" + (d.error ? ": " + d.error : "")); render(); }
+        schedule();
+      })
+      .catch(function () {
+        clearTimeout(to);
+        liveFails++;
+        if (liveEverOk && liveFails < 5) { mode = "down"; setConn("down", "Lost connection to reader…"); render(); }
+        else useDemo();
+        schedule();
+      });
+  }
+  function schedule() { setTimeout(poll, POLL_MS); }
+  function useDemo() { mode = "demo"; setValues(window.DEMO.tick().values); }
+
+  function setValues(vals) {
+    V = {};
+    Object.keys(vals).forEach(function (k) {
+      var x = vals[k];
+      V[k] = (typeof x === "boolean") ? (x ? 1 : 0) : x;
+    });
+    if (mode === "live") setConn("live", "LIVE · PLC connected");
+    if (mode === "demo") setConn("demo", "DEMO · simulated data");
+    $("demobar").hidden = mode !== "demo";
+    render();
+  }
+  function setConn(cls, text) { var c = $("conn"); c.className = "conn " + cls; $("connText").textContent = text; }
+
+  // ---------- logic: alarms ----------
+  function activeAlarms() {
+    var list = [];
+    T.ANALOGS.forEach(function (a) {
+      if (b(V[a.id + "_HH"])) list.push({ id: a.id + "_HH", text: a.tag + " High-High", sev: "bad" });
+      else if (b(V[a.id + "_H"])) list.push({ id: a.id + "_H", text: a.tag + " High", sev: "warn" });
+      if (b(V[a.id + "_LL"])) list.push({ id: a.id + "_LL", text: a.tag + " Low-Low", sev: "bad" });
+      else if (b(V[a.id + "_L"])) list.push({ id: a.id + "_L", text: a.tag + " Low", sev: "warn" });
+    });
+    var D = [
+      ["V_EStop", "Emergency stop active", "bad"],
+      ["LZA1008_11", "LZA 1008.11 level alarm", "bad"],
+      ["LSA1008_10", "LSA 1008.10 level alarm", "bad"],
+      ["LZA9101_01", "Condensate tank overfull (LZA 9101.01)", "bad"],
+      ["V_Fail230", "Burner supply failure (breaker F1)", "bad"],
+      ["V_Fail24", "24 V supply failure (breakers F8–F12)", "bad"],
+      ["V_FailMGuard", "mGuard failure", "warn"],
+      ["V_FailKFM", "Safety thermostat failure (breaker F4)", "bad"],
+      ["V_SafetyChainAlarm", "Burner safety chain open", "bad"],
+      ["V_FailDP", "Communication fault to burner", "bad"],
+      ["W_Failure", "Weishaupt burner failure", "bad"]
+    ];
+    D.forEach(function (d) { if (b(V[d[0]])) list.push({ id: d[0], text: d[1], sev: d[2] }); });
+    // pumps: commanded but not running for more than 5 s
+    [["Q1_0", "I1_2", "Pump TO-P1a commanded but not running"], ["Q1_1", "I1_3", "Pump TO-P1b commanded but not running"]].forEach(function (p) {
+      var bad = b(V[p[0]]) === 1 && b(V[p[1]]) === 0;
+      if (bad) { pumpMismatchSince[p[0]] = pumpMismatchSince[p[0]] || Date.now(); }
+      else delete pumpMismatchSince[p[0]];
+      if (bad && Date.now() - pumpMismatchSince[p[0]] > 5000) list.push({ id: "PUMP_" + p[0], text: p[2], sev: "bad" });
+    });
+    return list;
+  }
+
+  function trackAlarms(list) {
+    var now = Date.now(), seen = {};
+    list.forEach(function (a) {
+      seen[a.id] = 1;
+      if (!alarmState[a.id]) { alarmState[a.id] = now; history.unshift({ t: now, text: a.text, ev: "come", sev: a.sev }); }
+    });
+    Object.keys(alarmState).forEach(function (id) {
+      if (!seen[id]) {
+        history.unshift({ t: now, text: (labelOf(id) || id) + " cleared", ev: "go" });
+        delete alarmState[id];
+      }
+    });
+    if (history.length > 300) history.length = 300;
+    lastAlarmTexts = {}; list.forEach(function (a) { lastAlarmTexts[a.id] = a.text; });
+    store("alarmHist", JSON.stringify(history));
+  }
+  var lastAlarmTexts = {}, prevTexts = {};
+  function labelOf(id) { return prevTexts[id]; }
+
+  // ---------- logic: burner start chain ----------
+  function step(name, ok, addr, where, opts) {
+    opts = opts || {};
+    return { name: name, ok: ok, addr: addr, where: where, info: !!opts.info, warn: !!opts.warn, value: opts.value, fail: opts.fail };
+  }
+  function anaTxt(id) { var a = A[id]; return fmt(V[id], 1) + (a.unit ? " " + a.unit : ""); }
+
+  function startChain() {
+    var estop = b(V.I1_4) === 1 || b(V.V_EStop) === 1;
+    var plc = [
+      step("Emergency stop not active", (V.I1_4 == null && V.V_EStop == null) ? null : !estop, "I1.4 / DB700.DBX1.1",
+        "Emergency stop buttons SN1 (cabinet), SN2 and SN3 → Pilz relay KN1. Release the button, then reset the Pilz relay. Drawing sheets 18–19.",
+        { value: estop ? "E-STOP" : "clear", fail: "emergency stop is active" }),
+      step("Burner On pressed on the panel", b(V.B_EnableVisu) == null ? null : b(V.B_EnableVisu) === 1, "DB256.DBX4.1",
+        "Press 'Burner On' on the touch screen. It is cleared by every emergency stop, so it must be pressed again after an E-stop.", { fail: "Burner On has not been pressed on the panel" }),
+      step("T 1008.15 not high-high", b(V.T1008_15_HH) == null ? null : b(V.T1008_15_HH) === 0, "DB250.DBX49.0",
+        "TISA 1008.15 at " + anaTxt("T1008_15") + ". Transmitter wiring " + A.T1008_15.wiring + " (sheet 28).", { value: anaTxt("T1008_15"), fail: "T 1008.15 is in high-high alarm" }),
+      step("T 1008.25 not high-high", b(V.T1008_25_HH) == null ? null : b(V.T1008_25_HH) === 0, "DB250.DBX71.0",
+        "TISA 1008.25 at " + anaTxt("T1008_25") + ". Transmitter wiring " + A.T1008_25.wiring + " (sheet 28).", { value: anaTxt("T1008_25"), fail: "T 1008.25 is in high-high alarm" }),
+      step("LZA 1008.11 level alarm clear", b(V.LZA1008_11) == null ? null : b(V.LZA1008_11) === 0, "DB254.DBX0.0",
+        "Level switch LZA 1008.11 (NAMUR): XLEX 20/21 → barrier XA20 → amplifier K21 → input I1.0 (sheet 25). The alarm latches: acknowledge on the panel once the level is OK. Raw input I1.0 = " + (V.I1_0 == null ? "?" : V.I1_0) + ".", { fail: "LZA 1008.11 level alarm is active" })
+    ];
+    var result = step("PLC enables the burner", b(V.B_EnablePLC) == null ? null : b(V.B_EnablePLC) === 1, "DB256.DBX4.0",
+      "Result of the steps above. Drives output Q1.7 'Burner start' (16K1 → X100 7/12).");
+    var burner = [
+      step("Burner supply breaker F1 on", b(V.I1_5) == null ? null : b(V.I1_5) === 1, "I1.5", "Breaker F1 (burner feed, sheet 10). Aux contact 11/14 to input I1.5 (sheet 26).", { fail: "burner supply breaker F1 is off" }),
+      step("24 V breakers F8–F12 on", b(V.I1_6) == null ? null : b(V.I1_6) === 1, "I1.6", "Aux contacts of F8, F9, F10, F11 and F12 in series (sheet 26). One of them has tripped.", { fail: "a 24 V breaker (F8–F12) is off" }),
+      step("Safety temp limiter (KFM) breaker F4 on", b(V.I2_0) == null ? null : b(V.I2_0) === 1, "I2.0", "Breaker F4 (4 A) feeds the KFM unit A5 (sheet 14).", { fail: "KFM breaker F4 is off" }),
+      step("Communication to burner OK", b(V.V_FailDP) == null ? null : b(V.V_FailDP) === 0, "DB700.DBX1.2", "Network link between the PLC and the Weishaupt burner manager.", { fail: "no communication with the burner" }),
+      step("Weishaupt safety chain closed", b(V.W_SafetyChain) == null ? null : b(V.W_SafetyChain) === 1, "DB257.DBX70.0",
+        "Hardwired release chain: KFM A5 relay K1 (15–16) → 7K1 'Release burner' (Q0.6) → Pilz KN1 53/54 → X100 1/2 (sheet 14). If everything else is OK, check the KFM unit A5 and its fault lamp XLF, then press 'ACK Safety Thermostat'.", { fail: "the burner safety chain is open" }),
+      step("No Weishaupt burner failure", b(V.W_Failure) == null ? null : b(V.W_Failure) === 0, "DB257.DBX74.0",
+        "Check the Weishaupt burner manager display for the fault code. The touch screen never shows this fault (blocked in the PLC program).", { fail: "the Weishaupt burner has a failure" })
+    ];
+    var outputs = [
+      step("Release burner (7K1)", b(V.Q0_6) == null ? null : b(V.Q0_6) === 1, "Q0.6", "On whenever there is no emergency stop.", { info: true }),
+      step("Burner voltage (8K1)", b(V.Q0_7) == null ? null : b(V.Q0_7) === 1, "Q0.7", "Contactor 8K1 via Pilz KN1 13/14.", { info: true }),
+      step("Burner start (16K1)", b(V.Q1_7) == null ? null : b(V.Q1_7) === 1, "Q1.7", "X100 7/12 to the burner.", { info: true })
+    ];
+    var bypassed = [
+      step("T 1008.10 high", null, "DB250.DBX5.1", "Bypassed in the PLC program: does not stop the burner.", { info: true, value: anaTxt("T1008_10") }),
+      step("T 1008.20 high", null, "DB250.DBX27.1", "Bypassed in the PLC program: does not stop the burner.", { info: true, value: anaTxt("T1008_20") }),
+      step("Burner Block (temp above setpoint + 20 °C)", null, "FB255", "Bypassed in the PLC program: does not stop the burner.", { info: true })
+    ];
+    return { plc: plc, result: result, burner: burner, outputs: outputs, bypassed: bypassed, estop: estop };
+  }
+
+  function verdict(c) {
+    var running = b(V.B_StatusOn) === 1;
+    if (mode === "down") return { cls: "warn", text: "No live data", sub: "Waiting for the PLC connection." };
+    if (running) return { cls: "ok", text: "Burner running", sub: "Flame " + fmt(V.B_FlamePct, 0) + " %, TIC 1008.51 " + anaTxt("T1008_51") + "." };
+    var first = c.plc.concat(c.burner).filter(function (s) { return s.ok === false; })[0];
+    if (first) {
+      var sub = "Go and check: " + first.where;
+      if (first.name.indexOf("Weishaupt safety chain") === 0 && !c.estop && b(V.Q0_6) === 1)
+        sub = "Likely cause: the safety temperature limiter (KFM A5) has tripped. Check its fault lamp XLF (sheet 14), then press 'ACK Safety Thermostat' on the panel.";
+      return { cls: "bad", text: "Burner cannot start: " + (first.fail || first.name.toLowerCase()), sub: sub };
+    }
+    return { cls: "warn", text: "All PLC start conditions are made, but the burner is not running", sub: "Check the Weishaupt burner manager." };
+  }
+
+  function feedChain() {
+    return [
+      step("LZA 1008.11 level alarm clear", b(V.LZA1008_11) == null ? null : b(V.LZA1008_11) === 0, "DB254.DBX0.0", "XLEX 20/21 → XA20 → K21 → I1.0 (sheet 25)."),
+      step("LSA 1008.10 level alarm clear", b(V.LSA1008_10) == null ? null : b(V.LSA1008_10) === 0, "DB254.DBX0.1", "XLEX 22/23 → XA21 → K22 → I1.1 (sheet 25). Also sends the GSM alarm."),
+      step("T 1008.10 not high-high", b(V.T1008_10_HH) == null ? null : b(V.T1008_10_HH) === 0, "DB250.DBX5.0", "TISA 1008.10 at " + anaTxt("T1008_10") + ", wiring " + A.T1008_10.wiring + ". Also sends the GSM alarm."),
+      step("T 1008.20 not high-high", b(V.T1008_20_HH) == null ? null : b(V.T1008_20_HH) === 0, "DB250.DBX27.0", "TISA 1008.20 at " + anaTxt("T1008_20") + ", wiring " + A.T1008_20.wiring + ".")
+    ];
+  }
+
+  // ---------- rendering ----------
+  function stepHtml(s) {
+    var cls = s.info ? "info" : (s.ok === true ? "ok" : (s.ok === false ? "bad" : "info"));
+    if (s.info && s.ok === true) cls = "ok";
+    var ico = cls === "ok" ? "✓" : (cls === "bad" ? "✕" : (s.ok === null && !s.info ? "?" : "–"));
+    return '<div class="step ' + cls + '"><div class="ico">' + ico + '</div><div class="name">' + esc(s.name) +
+      (s.value ? ' <span class="pill off">' + esc(s.value) + '</span>' : '') +
+      '</div><div class="addr">' + esc(s.addr) + '</div><div class="where">' + esc(s.where) + '</div></div>';
+  }
+  function stepsBlock(title, arr) { return '<div class="steps"><div class="steps-title">' + esc(title) + '</div>' + arr.map(stepHtml).join("") + '</div>'; }
+
+  function render() {
+    var alarms = (mode === "down") ? [] : activeAlarms();
+    trackAlarms(alarms);
+    prevTexts = {}; Object.keys(lastAlarmTexts).forEach(function (k) { prevTexts[k] = lastAlarmTexts[k]; });
+    renderHmi(alarms);
+    renderOverview();
+    renderAlarms(alarms);
+    if (admin) renderFault();
+  }
+
+  // ----- HMI screen -----
+  function setT(id, txt) { var e = $(id); if (e) e.textContent = txt; }
+  function hFlag(id, key) {
+    var hh = b(V[id + "_HH"]), h = b(V[id + "_H"]);
+    var on = hh === 1 || h === 1;
+    $("h_" + key).setAttribute("class", "hbox" + (on ? " on" : ""));
+    setT("ht_" + key, hh === 1 ? "HH" : (h === 1 ? "H" : ""));
+  }
+  function renderHmi(alarms) {
+    setT("v_T52", fmt(V.T1008_52, 1) + " °C"); hFlag("T1008_52", "T52");
+    setT("v_T50", fmt(V.T1008_50, 1) + " °C"); hFlag("T1008_50", "T50");
+    setT("v_T51", fmt(V.T1008_51, 1) + " °C"); hFlag("T1008_51", "T51");
+    var on = b(V.B_StatusOn) === 1;
+    $("st_box").setAttribute("fill", on ? "#f0c419" : "#9aa3ad");
+    setT("st_txt2", V.B_StatusOn == null ? "---" : (on ? "ON" : "OFF"));
+    $("flame").setAttribute("opacity", (on && b(V.B_Flame) === 1) ? "1" : "0");
+    var kfmFail = b(V.V_FailKFM) === 1;
+    $("kfm_box").setAttribute("fill", kfmFail ? "#e5484d" : "#f0c419");
+    setT("kfm_t2", V.V_FailKFM == null ? "---" : (kfmFail ? "FAULT: press ACK" : "OK"));
+    setT("v_flame", fmt(V.B_FlamePct, 0) + " %");
+    setT("v_power", fmt(V.B_PowerPct, 0) + " %");
+    setT("v_sp", (typeof V.B_Setpoint === "number" ? V.B_Setpoint : "---") + " °C");
+    $("on_box").setAttribute("fill", on ? "#1f7a3a" : "#9aa3ad");
+    $("off_box").setAttribute("fill", (V.B_StatusOn != null && !on) ? "#d9dde2" : "#9aa3ad");
+    var al = $("alarmLine");
+    if (mode === "down") { al.textContent = "No live data"; al.setAttribute("class", "alarm-line"); }
+    else if (alarms.length) { al.textContent = alarms.length + "   " + alarms[0].text; al.setAttribute("class", "alarm-line"); }
+    else { al.textContent = "No active alarms"; al.setAttribute("class", "alarm-line none"); }
+    // status lamps
+    var lamps = [
+      ["E-stop clear", b(V.V_EStop) === 0 && b(V.I1_4) !== 1],
+      ["Safety chain", b(V.W_SafetyChain) === 1],
+      ["PLC enable", b(V.B_EnablePLC) === 1],
+      ["Feed release", b(V.Q1_4) === 1],
+      ["Burner comms", b(V.V_FailDP) === 0],
+      ["Supplies OK", b(V.I1_5) === 1 && b(V.I1_6) === 1 && b(V.I2_0) === 1]
+    ];
+    var g = "";
+    lamps.forEach(function (l, i) {
+      var y = 58 + i * 18;
+      g += '<circle cx="374" cy="' + (y - 3) + '" r="5" fill="' + (l[1] ? "#2fb35a" : "#e5484d") + '" stroke="#222" stroke-width=".6"/>' +
+           '<text x="384" y="' + y + '" class="lamp-t">' + l[0] + '</text>';
+    });
+    $("lamps").innerHTML = g;
+    renderSynModal();
+  }
+
+  function renderSynModal() {
+    if ($("synModal").hidden) return;
+    var html = '<div class="tbl-wrap" style="margin:12px"><table><tr><th>Bit</th><th>Condition</th><th>State</th></tr>';
+    T.SYNOPTICS.burner.forEach(function (s) {
+      var v = s.bit < 8 ? bit(V.B_SynHi, s.bit) : bit(V.B_SynLo, s.bit - 8);
+      var badNow = s.bad != null ? v === s.bad : v === 0;
+      if (s.bypassed) badNow = false;
+      html += '<tr class="' + (badNow && v != null ? "abn" : "") + '"><td class="mono">I' + s.bit + '</td><td>' + esc(s.text) + '</td><td><span class="lamp ' + (v === 1 ? (s.bad ? "alert" : "on") : "") + '"></span> ' + (v == null ? "?" : v) + '</td></tr>';
+    });
+    $("synBody").innerHTML = html + '</table></div>';
+  }
+
+  // ----- Overview -----
+  function meter(id) {
+    var a = A[id], v = V[id];
+    var pct = (typeof v === "number") ? Math.max(0, Math.min(100, (v - a.min) / (a.max - a.min) * 100)) : 0;
+    var flag = "", cls = "";
+    if (b(V[id + "_HH"])) { flag = '<span class="flag hh">HH</span>'; cls = "alarm"; }
+    else if (b(V[id + "_H"])) { flag = '<span class="flag h">H</span>'; cls = "warn"; }
+    else if (b(V[id + "_LL"])) { flag = '<span class="flag ll">LL</span>'; cls = "alarm"; }
+    else if (b(V[id + "_L"])) { flag = '<span class="flag l">L</span>'; cls = "warn"; }
+    return '<div class="meter ' + cls + '"><div class="meter-top"><span><span class="tag">' + esc(a.tag) + '</span>' + flag + '</span><span class="num">' +
+      fmt(v, a.max > 1000 ? 0 : 1) + (a.unit ? " " + a.unit : "") + '</span></div><div class="meter-bar"><span style="width:' + pct.toFixed(1) + '%"></span></div></div>';
+  }
+  function pill(state, okText, badText, invert) {
+    if (state == null) return '<span class="pill off">?</span>';
+    var good = invert ? state === 0 : state === 1;
+    return '<span class="pill ' + (good ? "ok" : "bad") + '">' + (good ? okText : badText) + '</span>';
+  }
+  function onOff(state) { return state == null ? '<span class="pill off">?</span>' : (state === 1 ? '<span class="pill ok">ON</span>' : '<span class="pill off">OFF</span>'); }
+  function valvePos(o, c) {
+    o = b(V[o]); c = b(V[c]);
+    if (o == null || c == null) return '<span class="pill off">?</span>';
+    if (o === 1 && c === 0) return '<span class="pill ok">OPEN</span>';
+    if (o === 0 && c === 1) return '<span class="pill off">CLOSED</span>';
+    if (o === 1 && c === 1) return '<span class="pill bad">BOTH SWITCHES</span>';
+    return '<span class="pill warn">MID / NO SIGNAL</span>';
+  }
+  function kv(k, v) { return '<div class="kv"><span>' + k + '</span>' + v + '</div>'; }
+  function renderOverview() {
+    var h = "";
+    h += '<div class="card"><h3>Burner TO-H1</h3>' +
+      kv("Burner", onOff(b(V.B_StatusOn))) + kv("Flame", '<b>' + fmt(V.B_FlamePct, 0) + ' %</b>') + kv("Power", '<b>' + fmt(V.B_PowerPct, 0) + ' %</b>') +
+      kv("Setpoint", '<b>' + (V.B_Setpoint == null ? "---" : V.B_Setpoint) + ' °C</b>') +
+      meter("T1008_51") + meter("T1008_50") + meter("T1008_52") + '</div>';
+    h += '<div class="card"><h3>Safety</h3>' +
+      kv("Emergency stop", pill(b(V.V_EStop), "CLEAR", "ACTIVE", true)) +
+      kv("Weishaupt safety chain", pill(b(V.W_SafetyChain), "CLOSED", "OPEN")) +
+      kv("Safety thermostat", pill(b(V.V_FailKFM), "OK", "FAULT", true)) +
+      kv("Burner supply (F1)", pill(b(V.I1_5), "ON", "TRIPPED")) +
+      kv("24 V supplies (F8–F12)", pill(b(V.I1_6), "ON", "TRIPPED")) +
+      kv("Burner comms", pill(b(V.V_FailDP), "OK", "FAULT", true)) +
+      kv("Weishaupt failure", pill(b(V.W_Failure), "NONE", "FAILURE", true)) +
+      kv("Feed release (Q1.4)", onOff(b(V.Q1_4))) + '</div>';
+    h += '<div class="card"><h3>Temperatures</h3>' + ["T1008_10", "T1008_20", "T1008_15", "T1008_25"].map(meter).join("") + '</div>';
+    h += '<div class="card"><h3>Pressures</h3>' + ["P1008_10", "P1008_20", "P1008_16", "P1008_26", "P1008_12", "P1008_22"].map(meter).join("") + '</div>';
+    h += '<div class="card"><h3>Level, gas &amp; supply</h3>' + ["L1008_01", "Q1008_51", "P1016_15", "P1016_12"].map(meter).join("") +
+      kv("LZA 1008.11", pill(b(V.LZA1008_11), "OK", "ALARM", true)) + kv("LSA 1008.10", pill(b(V.LSA1008_10), "OK", "ALARM", true)) +
+      kv("Condensate tank", pill(b(V.LZA9101_01), "OK", "OVERFULL", true)) + '</div>';
+    h += '<div class="card"><h3>Valves &amp; pumps</h3>' +
+      kv("TO-CV2", valvePos("I0_0", "I0_1")) + kv("TO-CV3", valvePos("I0_2", "I0_3")) +
+      kv("TO-CV4" + (b(V.V_WayCV4) ? " (way selected)" : ""), valvePos("I0_4", "I0_5")) +
+      kv("TO-CV5" + (b(V.V_WayCV5) ? " (way selected)" : ""), valvePos("I0_6", "I0_7")) +
+      kv("Pump TO-P1a", onOff(b(V.I1_2))) + kv("Pump TO-P1b", onOff(b(V.I1_3))) + '</div>';
+    $("ovCards").innerHTML = h;
+  }
+
+  // ----- Alarms -----
+  function renderAlarms(list) {
+    var badge = $("alarmBadge");
+    badge.hidden = list.length === 0; badge.textContent = list.length;
+    $("activeAlarms").innerHTML = list.length ? list.map(function (a) {
+      return '<div class="alarm come ' + a.sev + '"><span class="sev"></span><span class="time">' + esc(timeStr(alarmState[a.id])) + '</span><span class="txt">' + esc(a.text) + '</span></div>';
+    }).join("") : '<div class="empty">No active alarms</div>';
+    $("alarmHist").innerHTML = history.length ? history.slice(0, 100).map(function (h) {
+      return '<div class="alarm ' + h.ev + ' ' + (h.sev || "") + '"><span class="sev" style="' + (h.ev === "go" ? "background:#5c6876" : "") + '"></span><span class="time">' + esc(timeStr(h.t)) + '</span><span class="txt">' + esc(h.text) + '</span></div>';
+    }).join("") : '<div class="empty">No alarm history yet</div>';
+  }
+
+  // ----- Fault finding -----
+  function renderFault() {
+    var c = startChain(), vd = verdict(c);
+    $("verdict").className = "verdict " + vd.cls;
+    $("verdict").innerHTML = esc(vd.text) + '<small>' + esc(vd.sub) + '</small>';
+    $("sub-start").innerHTML =
+      stepsBlock("1. PLC start conditions (in order)", c.plc.concat([c.result])) +
+      stepsBlock("2. Burner side", c.burner) +
+      stepsBlock("3. Outputs to the burner", c.outputs) +
+      stepsBlock("Bypassed in program (no effect on start)", c.bypassed);
+
+    var estop = c.estop, chain = b(V.W_SafetyChain);
+    var kfmGuess = (!estop && b(V.Q0_6) === 1 && chain === 0);
+    $("sub-chain").innerHTML = '<p class="muted">This part is hardwired and the PLC cannot see each contact. The app works out the likely cause from what it can see.</p>' +
+      stepsBlock("Hardwired burner release chain", [
+        step("Emergency stop buttons SN1, SN2, SN3 → Pilz KN1", estop ? false : (V.I1_4 == null ? null : true), "I1.4", "XN 1–4, 5–8, 9–12. Sheets 18–19. Pilz supply breaker F15 (2 A); reset via S1 on XT1 3/4."),
+        step("Safety temperature limiter KFM A5 not tripped", kfmGuess ? false : (chain === 1 ? true : null), "not readable",
+          "PT100 0–600 °C 'Excess temperature tube furnace' on XLEX 1/2/3. Fault lamp XLF. Reset from the panel (Q1.3 → 12K1 → A5 terminals 7/8). Sheet 14." + (kfmGuess ? " LIKELY TRIPPED: release relay is on and there is no E-stop, but the safety chain is open." : "")),
+        step("Release burner relay 7K1 on", b(V.Q0_6) == null ? null : b(V.Q0_6) === 1, "Q0.6", "Sheet 20 / 14."),
+        step("Pilz KN1 contact 53/54 closed", estop ? false : (V.I1_4 == null ? null : true), "via KN1", "Opens on any emergency stop. Sheet 14."),
+        step("Chain closed at the burner (X100 1/2)", chain == null ? null : chain === 1, "DB257.DBX70.0", "Read back from the Weishaupt burner manager.")
+      ]) +
+      stepsBlock("Burner power and start", [
+        step("Burner supply breaker F1", b(V.I1_5) == null ? null : b(V.I1_5) === 1, "I1.5", "Sheet 10 / 26."),
+        step("Burner voltage contactor 8K1", b(V.Q0_7) == null ? null : b(V.Q0_7) === 1, "Q0.7", "Via Pilz KN1 13/14; 8K1 13/14 → X100 3/8."),
+        step("Burner start relay 16K1", b(V.Q1_7) == null ? null : b(V.Q1_7) === 1, "Q1.7", "X100 7/12."),
+        step("E-stop signal to external (KN1 63/64)", estop ? false : (V.I1_4 == null ? null : true), "X100 4/9", "Sheet 22.")
+      ]);
+
+    var f = feedChain();
+    $("sub-feed").innerHTML = stepsBlock("Feed release to the external installation", f.concat([
+      step("Enable feed output (13K1)", b(V.Q1_4) == null ? null : b(V.Q1_4) === 1, "Q1.4", "Result of the conditions above.")
+    ]));
+
+    // valves & pumps
+    var vrows = [
+      ["TO-CV2", "Q0_0", "I0_0", "I0_1", "G01008.30 / .31 on XLEX 4–7, fuse 1F1"],
+      ["TO-CV3", "Q0_1", "I0_2", "I0_3", "G01008.40 / .41 on XLEX 8–11, fuse 2F1 (open switch crossed out on drawing)"],
+      ["TO-CV4", "Q0_4", "I0_4", "I0_5", "G01008.10 / .11 on XLEX 12–15, fuse 5F1"],
+      ["TO-CV5", "Q0_5", "I0_6", "I0_7", "G01008.20 / .21 on XLEX 16–19, fuse 6F1"],
+      ["TO-P1a-CV1", "Q0_2", null, null, "No limit switches, fuse 3F1"],
+      ["TO-P1b-CV1", "Q0_3", null, null, "No limit switches, fuse 4F1"]
+    ];
+    var vh = '<div class="tbl-wrap"><table><tr><th>Valve</th><th>Solenoid</th><th>Position</th><th>Where</th></tr>';
+    vrows.forEach(function (r) {
+      vh += '<tr><td><b>' + r[0] + '</b></td><td>' + onOff(b(V[r[1]])) + ' <span class="muted">' + r[1].replace("_", ".") + '</span></td><td>' +
+        (r[2] ? valvePos(r[2], r[3]) : '<span class="pill off">no feedback</span>') + '</td><td class="muted">' + esc(r[4]) + '</td></tr>';
+    });
+    vh += '</table></div>';
+    var prows = [["TO-P1a", "Q1_0", "I1_2", "9K1 via Pilz KN1 23/24 and motor breaker 9Q1"], ["TO-P1b", "Q1_1", "I1_3", "10K1 via Pilz KN1 33/34 and motor breaker 10Q1"]];
+    vh += '<div class="tbl-wrap"><table><tr><th>Pump</th><th>Command</th><th>Running</th><th>If commanded but not running, check</th></tr>';
+    prows.forEach(function (r) {
+      var cmd = b(V[r[1]]), run = b(V[r[2]]);
+      vh += '<tr class="' + (cmd === 1 && run === 0 ? "abn" : "") + '"><td><b>' + r[0] + '</b></td><td>' + onOff(cmd) + '</td><td>' + onOff(run) + '</td><td class="muted">' + esc(r[3]) + '</td></tr>';
+    });
+    $("sub-valves").innerHTML = vh + '</table></div>';
+
+    // synoptic words
+    var sh = "";
+    var bur = '<div class="tbl-wrap"><table><tr><th colspan="3">Burner TO-H1 · DB256.DBW8</th></tr>';
+    T.SYNOPTICS.burner.forEach(function (s) {
+      var v = s.bit < 8 ? bit(V.B_SynHi, s.bit) : bit(V.B_SynLo, s.bit - 8);
+      bur += '<tr><td class="mono">I' + s.bit + '</td><td>' + esc(s.text) + '</td><td><span class="lamp ' + (v === 1 ? (s.bad ? "alert" : "on") : "") + '"></span> ' + (v == null ? "?" : v) + '</td></tr>';
+    });
+    sh += bur + '</table></div>';
+    [["S_CV4", "TO-CV4 · DB251.DBW488"], ["S_CV5", "TO-CV5 · DB251.DBW502"], ["S_CV2", "TO-CV2 · DB251.DBW460"], ["S_CV3", "TO-CV3 · DB251.DBW474"], ["S_P1a", "TO-P1a/b · DB251.DBW24"], ["S_STCV1", "ST-CV1 · DB251.DBW544"]].forEach(function (u) {
+      var t = '<div class="tbl-wrap"><table><tr><th colspan="3">' + u[1] + '</th></tr>';
+      T.SYNOPTICS[u[0]].forEach(function (txt, i) {
+        var v = bit(V[u[0]], i);
+        t += '<tr><td class="mono">I' + i + '</td><td>' + esc(txt) + '</td><td><span class="lamp ' + (v === 1 ? "on" : "") + '"></span> ' + (v == null ? "?" : v) + '</td></tr>';
+      });
+      sh += t + '</table></div>';
+    });
+    $("sub-synoptic").innerHTML = '<p class="muted">Raw signals, as the PLC packs them. 1 means the signal is on; for alarms (red) that is bad.</p>' + sh;
+
+    // I/O
+    function ioTable(title, list) {
+      var t = '<div class="tbl-wrap"><table><tr><th>Addr</th><th>State</th><th>Signal</th><th>Device</th><th>Terminals</th><th>Sheet</th></tr>';
+      list.forEach(function (p) {
+        var v = b(V[p.id]);
+        var abn = p.normal != null && v != null && v !== p.normal;
+        t += '<tr class="' + (abn ? "abn" : "") + '"><td class="mono">' + p.addr + '</td><td><span class="lamp ' + (v === 1 ? (abn ? "alert" : "on") : "") + '"></span> ' + (v == null ? "?" : v) +
+          '</td><td>' + esc(p.signal) + (p.note ? '<br><span class="muted">' + esc(p.note) + '</span>' : '') + '</td><td class="muted">' + esc(p.device || "") +
+          (p.barrier ? '<br>' + esc(p.barrier) : '') + '</td><td class="mono">' + esc(p.term || "") + '</td><td>' + esc(p.sheet || "") + '</td></tr>';
+      });
+      return '<h2>' + title + '</h2>' + t + '</table></div>';
+    }
+    $("sub-io").innerHTML = ioTable("Digital inputs", T.INPUTS) + ioTable("Digital outputs", T.OUTPUTS);
+
+    // analog
+    var ah = '<div class="tbl-wrap"><table><tr><th>Tag</th><th>Value</th><th>Alarms</th><th>Address</th><th>Input</th><th>Wiring (sheet)</th></tr>';
+    T.ANALOGS.forEach(function (a) {
+      var fl = ["HH", "H", "L", "LL"].filter(function (k) { return b(V[a.id + "_" + k]) === 1; }).join(" ");
+      ah += '<tr class="' + (fl ? "abn" : "") + '"><td><b>' + esc(a.tag) + '</b><br><span class="muted">' + esc(a.desc) + ' · ' + a.min + '–' + a.max + (a.unit ? " " + a.unit : "") + '</span></td><td class="mono">' +
+        fmt(V[a.id], 2) + '</td><td>' + (fl || '<span class="muted">–</span>') + '</td><td class="mono">DB250.DBD' + a.off + '<br>DBX' + (a.off + 5) + '.0–.3</td><td class="mono">' + a.input +
+        '</td><td class="muted">' + esc(a.wiring) + (a.sheet ? " (" + a.sheet + ")" : "") + '</td></tr>';
+    });
+    $("sub-analog").innerHTML = ah + '</table></div>';
+  }
+
+  // ---------- UI wiring ----------
+  function showView(name) {
+    document.querySelectorAll(".view").forEach(function (v) { v.classList.toggle("active", v.id === "view-" + name); });
+    document.querySelectorAll("#tabs button").forEach(function (bt) { bt.classList.toggle("active", bt.dataset.view === name); });
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll("#tabs button").forEach(function (bt) { bt.addEventListener("click", function () { showView(bt.dataset.view); }); });
+  document.querySelectorAll("#hmi [data-go]").forEach(function (g) { g.addEventListener("click", function () { showView(g.getAttribute("data-go")); }); });
+  $("synBtn").addEventListener("click", function () { $("synModal").hidden = false; renderSynModal(); });
+  $("synClose").addEventListener("click", function () { $("synModal").hidden = true; });
+  $("synModal").addEventListener("click", function (e) { if (e.target.id === "synModal") $("synModal").hidden = true; });
+
+  document.querySelectorAll("#faultTabs button").forEach(function (bt) {
+    bt.addEventListener("click", function () {
+      document.querySelectorAll("#faultTabs button").forEach(function (x) { x.classList.toggle("active", x === bt); });
+      document.querySelectorAll(".sub").forEach(function (s) { s.classList.toggle("active", s.id === "sub-" + bt.dataset.sub); });
+    });
+  });
+
+  function currentPin() { return store("adminPin") || DEFAULT_PIN; }
+  function unlock() {
+    if ($("pinInput").value === currentPin()) {
+      admin = true; $("pinErr").hidden = true; $("pinGate").hidden = true; $("faultContent").hidden = false; $("lockIcon").textContent = "🔓"; $("pinInput").value = ""; renderFault();
+    } else { $("pinErr").hidden = false; }
+  }
+  $("pinBtn").addEventListener("click", unlock);
+  $("pinInput").addEventListener("keydown", function (e) { if (e.key === "Enter") unlock(); });
+  $("lockBtn").addEventListener("click", function () { admin = false; $("pinGate").hidden = false; $("faultContent").hidden = true; $("lockIcon").textContent = "🔒"; });
+  $("savePin").addEventListener("click", function () {
+    var p = $("newPin").value.trim();
+    if (p.length < 4) { $("pinSaved").textContent = "Use at least 4 digits"; return; }
+    store("adminPin", p); $("newPin").value = ""; $("pinSaved").textContent = "Saved on this device";
+  });
+  $("clearHist").addEventListener("click", function () { history = []; store("alarmHist", "[]"); render(); });
+
+  document.querySelectorAll('input[name="src"]').forEach(function (r) {
+    r.checked = r.value === srcPref;
+    r.addEventListener("change", function () { srcPref = r.value; store("srcPref", srcPref); liveFails = 0; updateSrcInfo(); });
+  });
+  function updateSrcInfo() {
+    $("srcInfo").textContent = srcPref === "demo" ? "Showing simulated data. Use the Simulate list to show how faults appear." :
+      "Open this app from the reader PC's address (for example http://reader-pc:8080) to see live data. Anywhere else it falls back to demo data.";
+  }
+  updateSrcInfo();
+
+  var sel = $("scenarioSel");
+  window.DEMO.SCENARIOS.forEach(function (s) { var o = document.createElement("option"); o.value = s.id; o.textContent = s.name; sel.appendChild(o); });
+  sel.addEventListener("change", function () { window.DEMO.setScenario(sel.value); });
+
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+
+  poll();
+})();
