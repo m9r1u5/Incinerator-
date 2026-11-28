@@ -3,7 +3,7 @@ name: Build Windows reader
 on:
   push:
     branches: [main]
-    paths: ["reader/**", "tags.js", "index.html", "app.js", "demo.js", "styles.css", ".github/workflows/build-reader.yml"]
+    paths: ["reader/**", "tags.js", "index.html", "version.js", "app.js", "demo.js", "styles.css", ".github/workflows/build-reader.yml"]
   workflow_dispatch:
 
 jobs:
@@ -31,7 +31,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist\www\icons | Out-Null
-          Copy-Item index.html,app.js,demo.js,tags.js,styles.css,manifest.json,sw.js dist\www\
+          Copy-Item index.html,version.js,app.js,demo.js,tags.js,styles.css,manifest.json,sw.js dist\www\
           Copy-Item icons\* dist\www\icons\
           Copy-Item reader\config.example.json dist\config.json
           Copy-Item reader\README.txt dist\README.txt

@@ -161,4 +161,9 @@ tr.abn td { background: rgba(229,72,77,.08); }
   .panel-bezel { padding: 6px 6px 8px; border-radius: 10px; }
   .panel-screen { padding: 4px; }
   .alarm .time { min-width: 90px; }
+  table.stack tr:first-child { display: none; }
+  table.stack tr { display: block; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  table.stack td { display: flex; gap: 10px; border: 0; padding: 3px 0; white-space: normal; }
+  table.stack td::before { content: attr(data-l); flex: 0 0 82px; color: var(--muted); font-size: 12px; font-family: system-ui, sans-serif; }
+  table.stack td:empty { display: none; }
 }

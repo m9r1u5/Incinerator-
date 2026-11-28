@@ -381,14 +381,14 @@
       ["TO-P1a-CV1", "Q0_2", null, null, "No limit switches, fuse 3F1"],
       ["TO-P1b-CV1", "Q0_3", null, null, "No limit switches, fuse 4F1"]
     ];
-    var vh = '<div class="tbl-wrap"><table><tr><th>Valve</th><th>Solenoid</th><th>Position</th><th>Where</th></tr>';
+    var vh = '<div class="tbl-wrap"><table class="stack"><tr><th>Valve</th><th>Solenoid</th><th>Position</th><th>Where</th></tr>';
     vrows.forEach(function (r) {
       vh += '<tr><td><b>' + r[0] + '</b></td><td>' + onOff(b(V[r[1]])) + ' <span class="muted">' + r[1].replace("_", ".") + '</span></td><td>' +
         (r[2] ? valvePos(r[2], r[3]) : '<span class="pill off">no feedback</span>') + '</td><td class="muted">' + esc(r[4]) + '</td></tr>';
     });
     vh += '</table></div>';
     var prows = [["TO-P1a", "Q1_0", "I1_2", "9K1 via Pilz KN1 23/24 and motor breaker 9Q1"], ["TO-P1b", "Q1_1", "I1_3", "10K1 via Pilz KN1 33/34 and motor breaker 10Q1"]];
-    vh += '<div class="tbl-wrap"><table><tr><th>Pump</th><th>Command</th><th>Running</th><th>If commanded but not running, check</th></tr>';
+    vh += '<div class="tbl-wrap"><table class="stack"><tr><th>Pump</th><th>Command</th><th>Running</th><th>If commanded but not running, check</th></tr>';
     prows.forEach(function (r) {
       var cmd = b(V[r[1]]), run = b(V[r[2]]);
       vh += '<tr class="' + (cmd === 1 && run === 0 ? "abn" : "") + '"><td><b>' + r[0] + '</b></td><td>' + onOff(cmd) + '</td><td>' + onOff(run) + '</td><td class="muted">' + esc(r[3]) + '</td></tr>';
@@ -415,7 +415,7 @@
 
     // I/O
     function ioTable(title, list) {
-      var t = '<div class="tbl-wrap"><table><tr><th>Addr</th><th>State</th><th>Signal</th><th>Device</th><th>Terminals</th><th>Sheet</th></tr>';
+      var t = '<div class="tbl-wrap"><table class="stack"><tr><th>Addr</th><th>State</th><th>Signal</th><th>Device</th><th>Terminals</th><th>Sheet</th></tr>';
       list.forEach(function (p) {
         var v = b(V[p.id]);
         var abn = p.normal != null && v != null && v !== p.normal;
@@ -428,7 +428,7 @@
     $("sub-io").innerHTML = ioTable("Digital inputs", T.INPUTS) + ioTable("Digital outputs", T.OUTPUTS);
 
     // analog
-    var ah = '<div class="tbl-wrap"><table><tr><th>Tag</th><th>Value</th><th>Alarms</th><th>Address</th><th>Input</th><th>Wiring (sheet)</th></tr>';
+    var ah = '<div class="tbl-wrap"><table class="stack"><tr><th>Tag</th><th>Value</th><th>Alarms</th><th>Address</th><th>Input</th><th>Wiring (sheet)</th></tr>';
     T.ANALOGS.forEach(function (a) {
       var fl = ["HH", "H", "L", "LL"].filter(function (k) { return b(V[a.id + "_" + k]) === 1; }).join(" ");
       ah += '<tr class="' + (fl ? "abn" : "") + '"><td><b>' + esc(a.tag) + '</b><br><span class="muted">' + esc(a.desc) + ' · ' + a.min + '–' + a.max + (a.unit ? " " + a.unit : "") + '</span></td><td class="mono">' +
@@ -436,6 +436,16 @@
         '</td><td class="muted">' + esc(a.wiring) + (a.sheet ? " (" + a.sheet + ")" : "") + '</td></tr>';
     });
     $("sub-analog").innerHTML = ah + '</table></div>';
+    labelStacks();
+  }
+
+  // On phones, wide tables become stacked cards: each cell is labelled with its column name.
+  function labelStacks() {
+    document.querySelectorAll("table.stack").forEach(function (t) {
+      var heads = Array.prototype.map.call(t.rows[0].cells, function (c) { return c.textContent; });
+      for (var r = 1; r < t.rows.length; r++)
+        for (var c = 0; c < t.rows[r].cells.length; c++) t.rows[r].cells[c].setAttribute("data-l", heads[c] || "");
+    });
   }
 
   // ---------- UI wiring ----------
@@ -494,6 +504,39 @@
   var sel = $("scenarioSel");
   window.DEMO.SCENARIOS.forEach(function (s) { var o = document.createElement("option"); o.value = s.id; o.textContent = s.name; sel.appendChild(o); });
   sel.addEventListener("change", function () { window.DEMO.setScenario(sel.value); });
+
+  // ---------- version & updates ----------
+  var REPO = "m9r1u5/Incinerator-";
+  var isApk = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  var build = String(window.APP_BUILD || "dev");
+  $("appVer").textContent = (isApk ? "Android app" : "Web app") + " · build " + build;
+  $("updBtn").addEventListener("click", function () {
+    var msg = $("updMsg");
+    if (!isApk) {
+      msg.textContent = "Loading the latest version…";
+      var done = function () { location.reload(); };
+      try { if (window.caches) caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).then(done, done); else done(); }
+      catch (e) { done(); }
+      return;
+    }
+    msg.textContent = "Checking GitHub…";
+    fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("GitHub answered " + r.status); return r.json(); })
+      .then(function (rel) {
+        var latest = parseInt(String(rel.tag_name || "").replace(/\D/g, ""), 10);
+        var mine = parseInt(build, 10);
+        var asset = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
+        if (!asset || !latest) { msg.textContent = "No APK found on GitHub."; return; }
+        if (mine && latest <= mine) { msg.textContent = "You have the latest version (build " + mine + ")."; return; }
+        msg.innerHTML = "Build " + latest + " is available. ";
+        var a = document.createElement("a");
+        a.href = asset.browser_download_url; a.className = "btn-small"; a.textContent = "Download update";
+        a.style.textDecoration = "none"; a.style.display = "inline-block";
+        msg.appendChild(a);
+        msg.appendChild(document.createTextNode(" Open the downloaded file to install it over this version."));
+      })
+      .catch(function (e) { msg.textContent = "Could not check for updates (" + e.message + "). Check the phone has internet."; });
+  });
 
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js").catch(function () {});

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover">
 <title>Incinerator Monitor</title>
 <meta name="theme-color" content="#1d2733">
 <meta name="description" content="Read-only monitoring and fault finding for the Afterburner TO-H1 (Siemens S7-300).">
@@ -180,6 +180,12 @@
       <button class="btn-small" id="savePin">Save PIN</button>
       <span class="muted" id="pinSaved"></span>
     </div>
+    <h2>App version &amp; updates</h2>
+    <div class="setting inline">
+      <span>Version: <b id="appVer">-</b></span>
+      <button class="btn-small" id="updBtn">Check for updates</button>
+    </div>
+    <p class="muted" id="updMsg"></p>
     <h2>About</h2>
     <p class="muted">Monitors the Afterburner TO-H1 (Siemens S7-300 CPU 314C-2 PN/DP). Addresses come from the STEP 7 program printout (2018) and the ASK GmbH drawing set 11/490/518. <strong>Read only:</strong> the app and the reader program never write to the PLC.</p>
     <p class="muted">Built for MG Electrical and Maintenance.</p>
@@ -194,6 +200,7 @@
   </div>
 </div>
 
+<script src="version.js"></script>
 <script src="tags.js"></script>
 <script src="demo.js"></script>
 <script src="app.js"></script>

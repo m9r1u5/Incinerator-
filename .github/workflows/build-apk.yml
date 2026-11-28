@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: ["index.html", "app.js", "demo.js", "tags.js", "styles.css", "manifest.json", "sw.js", "icons/**", ".github/workflows/build-apk.yml"]
+    paths: ["index.html", "version.js", "app.js", "demo.js", "tags.js", "styles.css", "manifest.json", "sw.js", "icons/**", ".github/workflows/build-apk.yml"]
   workflow_dispatch:
 
 permissions:
@@ -27,8 +27,9 @@ jobs:
       - name: Prepare web files
         run: |
           mkdir -p apk/www/icons
-          cp index.html app.js demo.js tags.js styles.css manifest.json sw.js apk/www/
+          cp index.html version.js app.js demo.js tags.js styles.css manifest.json sw.js apk/www/
           cp icons/* apk/www/icons/
+          echo 'window.APP_BUILD = "${{ github.run_number }}";' > apk/www/version.js
 
       - name: Create Capacitor Android project
         working-directory: apk
@@ -45,6 +46,28 @@ jobs:
           JSON
           npx cap add android
           npx cap sync android
+
+      - name: Allow pinch-to-zoom
+        working-directory: apk/android/app/src/main/java/za/co/mgelectrical/incinerator
+        run: |
+          cat > MainActivity.java <<'JAVA'
+          package za.co.mgelectrical.incinerator;
+
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  WebSettings s = this.bridge.getWebView().getSettings();
+                  s.setSupportZoom(true);
+                  s.setBuiltInZoomControls(true);
+                  s.setDisplayZoomControls(false);
+              }
+          }
+          JAVA
 
       - name: App icon
         working-directory: apk/android/app/src/main/res
