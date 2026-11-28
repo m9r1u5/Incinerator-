@@ -23,6 +23,7 @@
   var V = {};                // current values
   var mode = "starting";     // live | demo | down
   var srcPref = store("srcPref") || "auto";
+  var readerUrl = (store("readerUrl") || "").replace(/\/+$/, "");
   var liveFails = 0, liveEverOk = false;
   var admin = false;
   var alarmState = {};       // id -> since timestamp
@@ -35,7 +36,7 @@
     if (srcPref === "demo") { useDemo(); return schedule(); }
     var ctrl = ("AbortController" in window) ? new AbortController() : null;
     var to = setTimeout(function () { if (ctrl) ctrl.abort(); }, 2500);
-    fetch("api/data", { cache: "no-store", signal: ctrl ? ctrl.signal : undefined })
+    fetch((readerUrl ? readerUrl + "/" : "") + "api/data", { cache: "no-store", signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
       .then(function (d) {
         clearTimeout(to);
@@ -481,6 +482,14 @@
       "Open this app from the reader PC's address (for example http://reader-pc:8080) to see live data. Anywhere else it falls back to demo data.";
   }
   updateSrcInfo();
+
+  $("readerUrl").value = readerUrl;
+  $("saveReader").addEventListener("click", function () {
+    var u = $("readerUrl").value.trim().replace(/\/+$/, "");
+    if (u && !/^https?:\/\//i.test(u)) u = "http://" + u;
+    readerUrl = u; store("readerUrl", u); $("readerUrl").value = u; liveFails = 0; liveEverOk = false;
+    $("readerSaved").textContent = u ? "Saved. Connecting…" : "Cleared";
+  });
 
   var sel = $("scenarioSel");
   window.DEMO.SCENARIOS.forEach(function (s) { var o = document.createElement("option"); o.value = s.id; o.textContent = s.name; sel.appendChild(o); });

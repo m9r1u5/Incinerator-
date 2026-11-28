@@ -167,6 +167,13 @@
       <label><input type="radio" name="src" value="demo"> Demo only (for presentations)</label>
     </div>
     <p class="muted" id="srcInfo"></p>
+    <h2>Reader address</h2>
+    <div class="setting inline">
+      <input id="readerUrl" type="url" inputmode="url" placeholder="http://192.168.1.20:8080" style="flex:1;min-width:220px;background:#0e141b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 10px;font:inherit">
+      <button class="btn-small" id="saveReader">Save</button>
+      <span class="muted" id="readerSaved"></span>
+    </div>
+    <p class="muted">Only needed in the phone app (APK), or when the app is opened from somewhere other than the reader PC. Leave empty when you open the app from the reader PC's own address.</p>
     <h2>Admin PIN</h2>
     <div class="setting inline">
       <input id="newPin" type="password" inputmode="numeric" placeholder="New PIN">

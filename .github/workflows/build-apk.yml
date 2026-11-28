@@ -1,0 +1,78 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths: ["index.html", "app.js", "demo.js", "tags.js", "styles.css", "manifest.json", "sw.js", "icons/**", ".github/workflows/build-apk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Prepare web files
+        run: |
+          mkdir -p apk/www/icons
+          cp index.html app.js demo.js tags.js styles.css manifest.json sw.js apk/www/
+          cp icons/* apk/www/icons/
+
+      - name: Create Capacitor Android project
+        working-directory: apk
+        run: |
+          npm init -y >/dev/null
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "za.co.mgelectrical.incinerator",
+            "appName": "Incinerator Monitor",
+            "webDir": "www",
+            "server": { "androidScheme": "http", "cleartext": true }
+          }
+          JSON
+          npx cap add android
+          npx cap sync android
+
+      - name: App icon
+        working-directory: apk/android/app/src/main/res
+        run: |
+          rm -rf mipmap-anydpi-v26
+          for d in mipmap-*; do
+            for f in ic_launcher.png ic_launcher_round.png ic_launcher_foreground.png; do
+              if [ -f "$d/$f" ]; then cp ../../../../../www/icons/icon-192.png "$d/$f"; fi
+            done
+          done
+
+      - name: Build debug APK
+        working-directory: apk/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../IncineratorMonitor.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IncineratorMonitor-apk
+          path: IncineratorMonitor.apk
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Incinerator Monitor APK (build ${{ github.run_number }})
+          body: Debug APK of the Incinerator Monitor. Download IncineratorMonitor.apk on the phone and install it.
+          files: IncineratorMonitor.apk
+          make_latest: true
