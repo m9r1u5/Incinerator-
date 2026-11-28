@@ -6,6 +6,9 @@ on:
     paths: ["reader/**", "tags.js", "index.html", "version.js", "app.js", "demo.js", "styles.css", ".github/workflows/build-reader.yml"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -40,3 +43,16 @@ jobs:
         with:
           name: IncineratorReader-windows
           path: dist
+
+      - name: Zip for download
+        shell: pwsh
+        run: Compress-Archive -Path dist\* -DestinationPath IncineratorReader-windows.zip
+
+      - name: Publish to Releases (not marked latest, so the phone update check keeps finding the APK)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: reader-${{ github.run_number }}
+          name: Incinerator Reader for Windows (build ${{ github.run_number }})
+          body: Windows reader program. Unzip, put the PLC IP in config.json, run IncineratorReader.exe. See README.txt.
+          files: IncineratorReader-windows.zip
+          make_latest: false
