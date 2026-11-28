@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: ["index.html", "version.js", "app.js", "demo.js", "tags.js", "styles.css", "manifest.json", "sw.js", "icons/**", ".github/workflows/build-apk.yml"]
+    paths: ["signing/**", "index.html", "version.js", "app.js", "demo.js", "tags.js", "styles.css", "manifest.json", "sw.js", "icons/**", ".github/workflows/build-apk.yml"]
   workflow_dispatch:
 
 permissions:
@@ -82,6 +82,9 @@ jobs:
       - name: Build debug APK
         working-directory: apk/android
         run: |
+          # Same debug key for every build, so updates install over the previous version
+          mkdir -p ~/.android
+          cp ../../signing/debug.keystore ~/.android/debug.keystore
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk ../../IncineratorMonitor.apk
