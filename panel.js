@@ -24,7 +24,7 @@
   // ---------- SVG building helpers (strings) ----------
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function hdr(p, title) {
-    return '<rect width="480" height="20" fill="url(#hdr)"/><text x="6" y="14" class="h-title">' + esc(title) + '</text>' +
+    return '<rect width="480" height="20" fill="url(#' + p + '_hdr)"/><text x="6" y="14" class="h-title">' + esc(title) + '</text>' +
       '<g class="h-btn" data-page="home"><rect x="352" y="2" width="58" height="16" fill="' + C.yellow + '" stroke="#7a6100"/><text x="381" y="14" text-anchor="middle">HOME</text></g>' +
       '<g class="h-btn" data-back="1"><rect x="414" y="2" width="60" height="16" fill="#e7ebf0" stroke="#55606c"/><text x="444" y="14" text-anchor="middle">back</text></g>';
   }
@@ -60,22 +60,24 @@
   function lamp(p, cx, cy, key) { return '<circle id="' + p + '_l_' + key + '" cx="' + cx + '" cy="' + cy + '" r="8" fill="#f4f4f4" stroke="#333"/>'; }
   function tube(p, x, y, w, h) {
     var cx = x + w / 2;
-    return '<rect x="' + (cx - 6) + '" y="' + y + '" width="12" height="18" fill="url(#tube)" stroke="#444" stroke-width=".6"/>' +
-      '<rect x="' + x + '" y="' + (y + 16) + '" width="' + w + '" height="' + (h - 16) + '" rx="5" fill="url(#tube)" stroke="#444" stroke-width=".8"/>' +
-      '<g id="' + p + '_flame" visibility="hidden"><path d="M' + cx + ' ' + (y + h - 4) + ' c-9 -6 -8 -15 -3 -22 c0 6 3 8 4 3 c0 -6 3 -9 2 -15 c6 8 8 17 5 24 c-2 6 -4 9 -8 10z" fill="#3aa0ff"/><path d="M' + cx + ' ' + (y + h - 5) + ' c-4 -4 -3 -9 0 -13 c2 4 5 7 0 13z" fill="#bfe4ff"/></g>';
+    return '<rect x="' + (cx - 6) + '" y="' + y + '" width="12" height="18" fill="url(#' + p + '_tube)" stroke="#444" stroke-width=".6"/>' +
+      '<rect x="' + x + '" y="' + (y + 16) + '" width="' + w + '" height="' + (h - 16) + '" rx="5" fill="url(#' + p + '_tube)" stroke="#444" stroke-width=".8"/>' +
+      '<g id="' + p + '_flame" visibility="hidden"><path d="M' + cx + ' ' + (y + h - 3) + ' c-12 -7 -11 -20 -5 -30 c0 9 4 11 5 5 c0 -9 5 -13 3 -22 c9 11 12 24 8 35 c-2 8 -6 11 -11 12z" fill="url(#' + p + '_flameG)"/><path d="M' + cx + ' ' + (y + h - 4) + ' c-6 -5 -5 -12 -1 -18 c2 6 4 6 5 3 c4 6 3 12 -4 15z" fill="#fff3b0"/></g>' +
+      '<g id="' + p + '_pilot" visibility="hidden"><path d="M' + cx + ' ' + (y + h - 4) + ' c-9 -6 -8 -15 -3 -22 c0 6 3 8 4 3 c0 -6 3 -9 2 -15 c6 8 8 17 5 24 c-2 6 -4 9 -8 10z" fill="#3aa0ff"/><path d="M' + cx + ' ' + (y + h - 5) + ' c-4 -4 -3 -9 0 -13 c2 4 5 7 0 13z" fill="#bfe4ff"/></g>';
   }
-  function vessel(x, y, w, h) {
-    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (h / 2) + '" fill="url(#tubeV)" stroke="#444" stroke-width=".8"/>';
+  function vessel(p, x, y, w, h) {
+    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (h / 2) + '" fill="url(#' + p + '_tubeV)" stroke="#444" stroke-width=".8"/>';
   }
   function nav(x, y, w, h, text, page, cls) {
     return '<g class="h-btn" data-page="' + page + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" class="' + (cls || "navbtn") + '"/><text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 5) + '" text-anchor="middle" class="navbtn-t">' + esc(text) + '</text></g>';
   }
   function stem(x, y1, y2) { return '<line x1="' + x + '" y1="' + y1 + '" x2="' + x + '" y2="' + y2 + '" stroke="#222" stroke-width="1"/>'; }
 
-  var DEFS = '<defs><linearGradient id="hdr" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3a8be0"/><stop offset="1" stop-color="#0a4ea8"/></linearGradient>' +
-    '<linearGradient id="tube" x1="0" x2="1"><stop offset="0" stop-color="#6c7178"/><stop offset=".45" stop-color="#e9ecef"/><stop offset="1" stop-color="#5b6066"/></linearGradient>' +
-    '<linearGradient id="tubeV" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#6c7178"/><stop offset=".45" stop-color="#e9ecef"/><stop offset="1" stop-color="#5b6066"/></linearGradient>' +
-    '<pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#cfd5dc"/><circle cx="1" cy="1" r=".6" fill="#bac2cb"/></pattern></defs>';
+  function DEFS(p) { return '<defs><linearGradient id="' + p + '_hdr" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3a8be0"/><stop offset="1" stop-color="#0a4ea8"/></linearGradient>' +
+    '<linearGradient id="' + p + '_tube" x1="0" x2="1"><stop offset="0" stop-color="#6c7178"/><stop offset=".45" stop-color="#e9ecef"/><stop offset="1" stop-color="#5b6066"/></linearGradient>' +
+    '<linearGradient id="' + p + '_tubeV" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#6c7178"/><stop offset=".45" stop-color="#e9ecef"/><stop offset="1" stop-color="#5b6066"/></linearGradient>' +
+    '<linearGradient id="' + p + '_flameG" x1="0" x2="0" y1="1" y2="0"><stop offset="0" stop-color="#ffd23f"/><stop offset=".5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#e3261b"/></linearGradient>' +
+    '<pattern id="' + p + '_dots" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#cfd5dc"/><circle cx="1" cy="1" r=".6" fill="#bac2cb"/></pattern></defs>'; }
 
   // ---------- page layouts ----------
   var BUILD = {
@@ -97,7 +99,7 @@
       s += valve(p, 296, 112, "TO_CV3", true) + manual(p, 313, 106, "TO_CV3") + lbl(245, 116, "TO-CV3", "lbl rot");
       s += lbl(10, 84, "LZA 1008.11") + lamp(p, 22, 98, "LZA1008_11");
       s += lbl(10, 134, "LSA 1008.10") + lamp(p, 22, 148, "LSA1008_10");
-      s += vessel(70, 172, 270, 64) + '<rect x="176" y="176" width="64" height="56" fill="#f2f2f2" stroke="#666" stroke-width=".6"/>';
+      s += vessel(p, 70, 172, 270, 64) + '<rect x="176" y="176" width="64" height="56" fill="#f2f2f2" stroke="#666" stroke-width=".6"/>';
       s += vbox(p, 80, 192, 86, 22, "L1008_01", true) + lbl(80, 228, "LISA 1008.01");
       s += lbl(354, 176, "PISA 1008.10") + vbox(p, 340, 180, 104, 22, "P1008_10", true);
       s += vbox(p, 340, 206, 104, 22, "P1008_20", true) + lbl(354, 240, "PISA 1008.20");
@@ -143,7 +145,7 @@
     },
     top1: function (p) {
       var s = hdr(p, "TO-P1");
-      s += vessel(100, 28, 240, 56) + '<rect x="200" y="32" width="56" height="48" fill="#f2f2f2" stroke="#666" stroke-width=".6"/>';
+      s += vessel(p, 100, 28, 240, 56) + '<rect x="200" y="32" width="56" height="48" fill="#f2f2f2" stroke="#666" stroke-width=".6"/>';
       s += vbox(p, 92, 44, 86, 22, "L1008_01", true) + lbl(70, 98, "LISA 1008.01");
       s += nav(356, 40, 104, 26, "TO-R1", "tor1", "navbtn dark");
       s += pipe(140, 84, 140, 205) + pipe(140, 120, 170, 120) + pipe(140, 205, 170, 205);
@@ -259,7 +261,9 @@
       setA(p + "_p_" + m.id, "fill", col);
     });
     ["LZA1008_11", "LSA1008_10", "LZA9101_01"].forEach(function (k) { setA(p + "_l_" + k, "fill", b(V[k]) === 1 ? C.red : "#f4f4f4"); });
-    setA(p + "_flame", "visibility", on && b(V.B_Flame) === 1 ? "visible" : "hidden");
+    var burning = on && b(V.B_Flame) === 1;
+    setA(p + "_flame", "visibility", burning ? "visible" : "hidden");
+    setA(p + "_pilot", "visibility", (!burning && V.B_StatusOn != null) ? "visible" : "hidden");
     setA(p + "_line1", "fill", b(V.V_WayCV4) === 1 ? C.yellow : C.grey);
     setA(p + "_line2", "fill", b(V.V_WayCV5) === 1 ? C.yellow : C.grey);
     setA(p + "_auto", "fill", b(V.V_AutoChange) === 1 ? C.yellow : C.grey);
@@ -341,7 +345,7 @@
     var html = "";
     PAGES.forEach(function (pg) {
       html += '<svg class="hmi hmi-page" data-p="' + pg.id + '" viewBox="0 0 480 290" role="img" aria-label="' + esc(pg.title) + '" style="display:' + (pg.id === current ? "block" : "none") + '">' +
-        DEFS + '<rect width="480" height="290" fill="url(#dots)"/>' + BUILD[pg.id](pg.id) + '</svg>';
+        DEFS(pg.id) + '<rect width="480" height="290" fill="url(#' + pg.id + '_dots)"/>' + BUILD[pg.id](pg.id) + '</svg>';
     });
     container.innerHTML = html;
     container.addEventListener("click", function (e) {
