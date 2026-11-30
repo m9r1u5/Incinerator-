@@ -79,15 +79,48 @@ jobs:
             done
           done
 
+      - name: Fixed signing key and version number
+        working-directory: apk/android/app
+        run: |
+          # Sign every build with signing/debug.keystore so updates install over the previous version
+          KS="$GITHUB_WORKSPACE/signing/debug.keystore"
+          python3 - "$KS" "${{ github.run_number }}" <<'PY'
+          import re, sys
+          ks, build = sys.argv[1], sys.argv[2]
+          p = "build.gradle"
+          s = open(p).read()
+          s = re.sub(r"versionCode \d+", "versionCode " + build, s, count=1)
+          s = re.sub(r'versionName "[^"]*"', 'versionName "1.0.' + build + '"', s, count=1)
+          block = (
+              "android {\n"
+              "    signingConfigs {\n"
+              "        fixed {\n"
+              "            storeFile file('" + ks + "')\n"
+              "            storePassword 'android'\n"
+              "            keyAlias 'androiddebugkey'\n"
+              "            keyPassword 'android'\n"
+              "        }\n"
+              "    }\n"
+          )
+          s = s.replace("android {\n", block, 1)
+          s = re.sub(r"buildTypes \{", "buildTypes {\n        debug {\n            signingConfig signingConfigs.fixed\n        }", s, count=1)
+          open(p, "w").write(s)
+          PY
+          grep -n "signingConfig\|versionCode\|versionName" build.gradle
+
       - name: Build debug APK
         working-directory: apk/android
         run: |
-          # Same debug key for every build, so updates install over the previous version
-          mkdir -p ~/.android
-          cp ../../signing/debug.keystore ~/.android/debug.keystore
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk ../../IncineratorMonitor.apk
+
+      - name: Check the APK is signed with the fixed key
+        run: |
+          WANT=$(keytool -list -v -keystore signing/debug.keystore -storepass android | grep -m1 "SHA256:" | awk '{print $2}')
+          GOT=$(keytool -printcert -jarfile IncineratorMonitor.apk | grep -m1 "SHA256:" | awk '{print $2}')
+          echo "expected $WANT"; echo "got      $GOT"
+          [ "$WANT" = "$GOT" ] || { echo "APK is signed with the wrong key"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
