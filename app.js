@@ -30,6 +30,7 @@
   var history = [];
   try { history = JSON.parse(store("alarmHist") || "[]"); } catch (e) { history = []; }
   var pumpMismatchSince = {};
+  var plcIp = "", lastTs = 0, lastErr = "";
 
   // ---------- data source ----------
   function poll() {
@@ -41,6 +42,7 @@
       .then(function (d) {
         clearTimeout(to);
         liveFails = 0; liveEverOk = true;
+        plcIp = d.plcIp || plcIp; lastTs = d.ts || Date.now(); lastErr = d.error || "";
         if (d.connected) { mode = "live"; setValues(d.values || {}); }
         else { mode = "down"; setConn("down", "Reader OK, PLC not connected" + (d.error ? ": " + d.error : "")); render(); }
         schedule();
@@ -54,7 +56,7 @@
       });
   }
   function schedule() { setTimeout(poll, POLL_MS); }
-  function useDemo() { mode = "demo"; setValues(window.DEMO.tick().values); }
+  function useDemo() { mode = "demo"; lastTs = Date.now(); setValues(window.DEMO.tick().values); }
 
   function setValues(vals) {
     V = {};
@@ -73,17 +75,18 @@
   function activeAlarms() {
     var list = [];
     T.ANALOGS.forEach(function (a) {
-      if (b(V[a.id + "_HH"])) list.push({ id: a.id + "_HH", text: a.tag + " High-High", sev: "bad" });
-      else if (b(V[a.id + "_H"])) list.push({ id: a.id + "_H", text: a.tag + " High", sev: "warn" });
-      if (b(V[a.id + "_LL"])) list.push({ id: a.id + "_LL", text: a.tag + " Low-Low", sev: "bad" });
-      else if (b(V[a.id + "_L"])) list.push({ id: a.id + "_L", text: a.tag + " Low", sev: "warn" });
+      var n = a.msg || a.tag;
+      if (b(V[a.id + "_HH"])) list.push({ id: a.id + "_HH", text: n + " HighHigh", sev: "bad" });
+      else if (b(V[a.id + "_H"])) list.push({ id: a.id + "_H", text: n + " High", sev: "warn" });
+      if (b(V[a.id + "_LL"])) list.push({ id: a.id + "_LL", text: n + " LowLow", sev: "bad" });
+      else if (b(V[a.id + "_L"])) list.push({ id: a.id + "_L", text: n + " Low", sev: "warn" });
     });
     var D = [
       ["V_EStop", "Emergency stop active", "bad"],
       ["LZA1008_11", "LZA 1008.11 level alarm", "bad"],
       ["LSA1008_10", "LSA 1008.10 level alarm", "bad"],
       ["LZA9101_01", "Condensate tank overfull (LZA 9101.01)", "bad"],
-      ["V_Fail230", "Burner supply failure (breaker F1)", "bad"],
+      ["V_Fail230", "Suply Voltage Burner Failure (breaker F1)", "bad"],
       ["V_Fail24", "24 V supply failure (breakers F8–F12)", "bad"],
       ["V_FailMGuard", "mGuard failure", "warn"],
       ["V_FailKFM", "Safety thermostat failure (breaker F4)", "bad"],
@@ -92,6 +95,7 @@
       ["W_Failure", "Weishaupt burner failure", "bad"]
     ];
     D.forEach(function (d) { if (b(V[d[0]])) list.push({ id: d[0], text: d[1], sev: d[2] }); });
+    T.VALVES.concat(T.MOTORS).forEach(function (u) { if (b(V[u.id + "_F"])) list.push({ id: u.id + "_F", text: u.name + " Failure", sev: "bad" }); });
     // pumps: commanded but not running for more than 5 s
     [["Q1_0", "I1_2", "Pump TO-P1a commanded but not running"], ["Q1_1", "I1_3", "Pump TO-P1b commanded but not running"]].forEach(function (p) {
       var bad = b(V[p[0]]) === 1 && b(V[p[1]]) === 0;
@@ -206,57 +210,11 @@
     var alarms = (mode === "down") ? [] : activeAlarms();
     trackAlarms(alarms);
     prevTexts = {}; Object.keys(lastAlarmTexts).forEach(function (k) { prevTexts[k] = lastAlarmTexts[k]; });
-    renderHmi(alarms);
+    window.PANEL.update(V, { V: V, mode: mode, alarms: alarms, history: history, plcIp: plcIp, readerUrl: readerUrl, ts: lastTs, error: lastErr });
+    renderSynModal();
     renderOverview();
     renderAlarms(alarms);
     if (admin) renderFault();
-  }
-
-  // ----- HMI screen -----
-  function setT(id, txt) { var e = $(id); if (e) e.textContent = txt; }
-  function hFlag(id, key) {
-    var hh = b(V[id + "_HH"]), h = b(V[id + "_H"]);
-    var on = hh === 1 || h === 1;
-    $("h_" + key).setAttribute("class", "hbox" + (on ? " on" : ""));
-    setT("ht_" + key, hh === 1 ? "HH" : (h === 1 ? "H" : ""));
-  }
-  function renderHmi(alarms) {
-    setT("v_T52", fmt(V.T1008_52, 1) + " °C"); hFlag("T1008_52", "T52");
-    setT("v_T50", fmt(V.T1008_50, 1) + " °C"); hFlag("T1008_50", "T50");
-    setT("v_T51", fmt(V.T1008_51, 1) + " °C"); hFlag("T1008_51", "T51");
-    var on = b(V.B_StatusOn) === 1;
-    $("st_box").setAttribute("fill", on ? "#f0c419" : "#9aa3ad");
-    setT("st_txt2", V.B_StatusOn == null ? "---" : (on ? "ON" : "OFF"));
-    $("flame").setAttribute("opacity", (on && b(V.B_Flame) === 1) ? "1" : "0");
-    var kfmFail = b(V.V_FailKFM) === 1;
-    $("kfm_box").setAttribute("fill", kfmFail ? "#e5484d" : "#f0c419");
-    setT("kfm_t2", V.V_FailKFM == null ? "---" : (kfmFail ? "FAULT: press ACK" : "OK"));
-    setT("v_flame", fmt(V.B_FlamePct, 0) + " %");
-    setT("v_power", fmt(V.B_PowerPct, 0) + " %");
-    setT("v_sp", (typeof V.B_Setpoint === "number" ? V.B_Setpoint : "---") + " °C");
-    $("on_box").setAttribute("fill", on ? "#1f7a3a" : "#9aa3ad");
-    $("off_box").setAttribute("fill", (V.B_StatusOn != null && !on) ? "#d9dde2" : "#9aa3ad");
-    var al = $("alarmLine");
-    if (mode === "down") { al.textContent = "No live data"; al.setAttribute("class", "alarm-line"); }
-    else if (alarms.length) { al.textContent = alarms.length + "   " + alarms[0].text; al.setAttribute("class", "alarm-line"); }
-    else { al.textContent = "No active alarms"; al.setAttribute("class", "alarm-line none"); }
-    // status lamps
-    var lamps = [
-      ["E-stop clear", b(V.V_EStop) === 0 && b(V.I1_4) !== 1],
-      ["Safety chain", b(V.W_SafetyChain) === 1],
-      ["PLC enable", b(V.B_EnablePLC) === 1],
-      ["Feed release", b(V.Q1_4) === 1],
-      ["Burner comms", b(V.V_FailDP) === 0],
-      ["Supplies OK", b(V.I1_5) === 1 && b(V.I1_6) === 1 && b(V.I2_0) === 1]
-    ];
-    var g = "";
-    lamps.forEach(function (l, i) {
-      var y = 58 + i * 18;
-      g += '<circle cx="374" cy="' + (y - 3) + '" r="5" fill="' + (l[1] ? "#2fb35a" : "#e5484d") + '" stroke="#222" stroke-width=".6"/>' +
-           '<text x="384" y="' + y + '" class="lamp-t">' + l[0] + '</text>';
-    });
-    $("lamps").innerHTML = g;
-    renderSynModal();
   }
 
   function renderSynModal() {
@@ -455,8 +413,10 @@
     window.scrollTo(0, 0);
   }
   document.querySelectorAll("#tabs button").forEach(function (bt) { bt.addEventListener("click", function () { showView(bt.dataset.view); }); });
-  document.querySelectorAll("#hmi [data-go]").forEach(function (g) { g.addEventListener("click", function () { showView(g.getAttribute("data-go")); }); });
-  $("synBtn").addEventListener("click", function () { $("synModal").hidden = false; renderSynModal(); });
+  window.PANEL.init($("panelPages"), {
+    synoptic: function () { $("synModal").hidden = false; renderSynModal(); },
+    tab: function (name) { showView(name); }
+  });
   $("synClose").addEventListener("click", function () { $("synModal").hidden = true; });
   $("synModal").addEventListener("click", function (e) { if (e.target.id === "synModal") $("synModal").hidden = true; });
 
@@ -528,12 +488,8 @@
         var asset = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
         if (!asset || !latest) { msg.textContent = "No APK found on GitHub."; return; }
         if (mine && latest <= mine) { msg.textContent = "You have the latest version (build " + mine + ")."; return; }
-        msg.innerHTML = "Build " + latest + " is available. ";
-        var a = document.createElement("a");
-        a.href = asset.browser_download_url; a.className = "btn-small"; a.textContent = "Download update";
-        a.style.textDecoration = "none"; a.style.display = "inline-block";
-        msg.appendChild(a);
-        msg.appendChild(document.createTextNode(" Open the downloaded file to install it over this version."));
+        msg.textContent = "Downloading build " + latest + "… Open the downloaded file to install it over this version.";
+        location.href = asset.browser_download_url;
       })
       .catch(function (e) { msg.textContent = "Could not check for updates (" + e.message + "). Check the phone has internet."; });
   });

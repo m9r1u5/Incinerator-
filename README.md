@@ -2,15 +2,13 @@
 
 Read-only monitoring and fault finding for the **Afterburner TO-H1** (Siemens S7-300 CPU 314C-2 PN/DP with a TP277 touch panel).
 
-Built by MG Electrical and Maintenance.
-
 ## What's in it
 
 | Screen | What it shows |
 |---|---|
-| **Burner** | A copy of the Burner TO-H1 screen on the touch panel: TICA 1008.52, TIA 1008.50, TIC 1008.51, flame, power, setpoint, burner on/off, alarm line, Synoptic popup, plus status lamps |
+| **Panel** | Read-only copies of every TP277 screen: Home, TO-R1, TO-CV4/5, TO-H1, TO-P1, ST-CV1, TO-O2, System (date/time, PLC IP, connection) and Messages, with HOME/back navigation and the alarm line |
 | **Overview** | Every measurement, safety signal, valve and pump on one page |
-| **Alarms** | Active alarms and alarm history |
+| **Messages** | Active alarms and alarm history, with the same texts as the panel |
 | **Fault finding** (admin PIN) | Why the burner won't start, step by step, with the PLC address, terminal numbers and drawing sheet for each check. Also the hardwired release chain, feed release, valves and pumps, synoptic words, every digital input/output and every analog input |
 | **Settings** | Data source (live or demo) and admin PIN |
 

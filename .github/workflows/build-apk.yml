@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: ["signing/**", "index.html", "version.js", "app.js", "demo.js", "tags.js", "styles.css", "manifest.json", "sw.js", "icons/**", ".github/workflows/build-apk.yml"]
+    paths: ["signing/**", "index.html", "version.js", "app.js", "demo.js", "panel.js", "tags.js", "styles.css", "manifest.json", "sw.js", "icons/**", ".github/workflows/build-apk.yml"]
   workflow_dispatch:
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
       - name: Prepare web files
         run: |
           mkdir -p apk/www/icons
-          cp index.html version.js app.js demo.js tags.js styles.css manifest.json sw.js apk/www/
+          cp index.html version.js app.js demo.js panel.js tags.js styles.css manifest.json sw.js apk/www/
           cp icons/* apk/www/icons/
           echo 'window.APP_BUILD = "${{ github.run_number }}";' > apk/www/version.js
 
@@ -38,7 +38,7 @@ jobs:
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           cat > capacitor.config.json <<'JSON'
           {
-            "appId": "za.co.mgelectrical.incinerator",
+            "appId": "com.m9r1u5.incinerator",
             "appName": "Incinerator Monitor",
             "webDir": "www",
             "server": { "androidScheme": "http", "cleartext": true }
@@ -48,10 +48,10 @@ jobs:
           npx cap sync android
 
       - name: Allow pinch-to-zoom
-        working-directory: apk/android/app/src/main/java/za/co/mgelectrical/incinerator
+        working-directory: apk/android/app/src/main/java/com/m9r1u5/incinerator
         run: |
           cat > MainActivity.java <<'JAVA'
-          package za.co.mgelectrical.incinerator;
+          package com.m9r1u5.incinerator;
 
           import android.os.Bundle;
           import android.webkit.WebSettings;

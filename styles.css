@@ -49,24 +49,24 @@ h2 { font-size: 16px; margin: 18px 0 8px; }
 .simatic { letter-spacing: 1px; }
 .panel-screen { background: #4b7f86; padding: 10px; border-radius: 4px; }
 .panel-bottom { text-align: right; color: #7fc0c6; font-weight: 700; letter-spacing: 2px; font-size: 12px; padding-top: 6px; }
-#hmi { width: 100%; display: block; background: #cfd5dc; font-family: Arial, Helvetica, sans-serif; }
-#hmi .h-title { fill: #fff; font-weight: 700; font-size: 11px; }
-#hmi .h-btn { cursor: pointer; }
-#hmi .h-btn text { font-size: 9px; font-weight: 700; fill: #222; }
-#hmi .small-btn { fill: #fff !important; font-style: italic; }
-#hmi .lbl { font-size: 8px; fill: #111; }
-#hmi .lbl2 { font-size: 9px; fill: #111; }
-#hmi .vbox { fill: #fff; stroke: #333; stroke-width: .8; }
-#hmi .val { font-size: 14px; font-weight: 700; fill: #000; }
-#hmi .val2 { font-size: 10px; fill: #000; }
-#hmi .hbox { fill: #c7ccd2; stroke: #333; stroke-width: .8; }
-#hmi .hbox.on { fill: #f0c419; }
-#hmi .htxt { font-size: 11px; font-weight: 700; fill: #000; }
-#hmi .stt { font-size: 9.5px; font-weight: 700; fill: #111; }
-#hmi .btn-t { font-size: 11px; fill: #111; }
-#hmi .alarm-line { font-size: 11px; fill: #c4161c; font-weight: 700; }
-#hmi .alarm-line.none { fill: #3b4652; font-weight: 400; }
-#hmi .lamp-t { font-size: 8.5px; fill: #111; }
+.hmi { width: 100%; display: block; background: #cfd5dc; font-family: Arial, Helvetica, sans-serif; }
+.hmi .h-title { fill: #fff; font-weight: 700; font-size: 11px; }
+.hmi .h-btn { cursor: pointer; }
+.hmi .h-btn text { font-size: 9px; font-weight: 700; fill: #222; }
+.hmi .small-btn, .hmi .h-btn .small-btn { fill: #fff; font-style: italic; }
+.hmi .lbl { font-size: 8px; fill: #111; }
+.hmi .lbl2 { font-size: 9px; fill: #111; }
+.hmi .vbox { fill: #fff; stroke: #333; stroke-width: .8; }
+.hmi .val { font-size: 14px; font-weight: 700; fill: #000; }
+.hmi .val2 { font-size: 10px; fill: #000; }
+.hmi .hbox { fill: #c7ccd2; stroke: #333; stroke-width: .8; }
+.hmi .hbox.on { fill: #f0c419; }
+.hmi .htxt { font-size: 11px; font-weight: 700; fill: #000; }
+.hmi .stt { font-size: 9.5px; font-weight: 700; fill: #111; }
+.hmi .btn-t { font-size: 11px; fill: #111; }
+.hmi .alarm-line { font-size: 11px; fill: #c4161c; font-weight: 700; }
+.hmi .alarm-line.none { fill: #3b4652; font-weight: 400; }
+.hmi .lamp-t { font-size: 8.5px; fill: #111; }
 
 /* ---------- Cards ---------- */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
@@ -167,3 +167,22 @@ tr.abn td { background: rgba(229,72,77,.08); }
   table.stack td::before { content: attr(data-l); flex: 0 0 82px; color: var(--muted); font-size: 12px; font-family: system-ui, sans-serif; }
   table.stack td:empty { display: none; }
 }
+
+.hmi .tag-t { font-size: 8.5px; fill: #111; }
+.hmi .big-t { font-size: 15px; font-weight: 700; fill: #222; }
+.hmi .navbtn { fill: #1e3f8f; stroke: #0b1b45; }
+.hmi .navbtn.dark { fill: #2a2f35; stroke: #111; }
+.hmi .navbtn.sys { fill: #9aa3ad; stroke: #444; }
+.hmi .navbtn.msg { fill: #7a4b38; stroke: #3b2219; }
+.hmi .navbtn-t, .hmi .h-btn .navbtn-t { font-size: 13px; font-weight: 700; fill: #fff; }
+.hmi .h-btn .navbtn.sys + text { fill: #222; }
+.hmi .small-t { font-size: 8px; fill: #222; }
+.hmi .val2b { font-size: 11px; font-weight: 700; fill: #000; }
+.hmi .inv-t { font-size: 13px; font-weight: 700; fill: #fff; }
+.hmi .inv-s, .hmi .h-btn .inv-s { font-size: 9px; font-weight: 700; fill: #fff; }
+.hmi .lbl.b, .hmi .lbl2.b { font-weight: 700; }
+.hmi .lbl.rot { font-size: 8px; }
+.hmi .th-t { font-size: 10px; fill: #fff; }
+.hmi .msg-t { font-size: 10.5px; fill: #111; font-family: "Courier New", monospace; font-weight: 700; }
+.hmi .h-btn:hover rect { filter: brightness(1.08); }
+.hmi .h-btn .stt { font-size: 9.5px; }

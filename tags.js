@@ -20,18 +20,18 @@
     { id: "T1008_20", tag: "TISA 1008.20", desc: "Temperature", off: 22,  min: 0, max: 250,   unit: "°C", input: "PEW514", wiring: "XLEX 26/27 → XA2 → K3", sheet: "28" },
     { id: "T1008_15", tag: "TISA 1008.15", desc: "Temperature", off: 44,  min: 0, max: 250,   unit: "°C", input: "PEW516", wiring: "XLEX 28/29 → XA3 → K4", sheet: "28" },
     { id: "T1008_25", tag: "TISA 1008.25", desc: "Temperature", off: 66,  min: 0, max: 250,   unit: "°C", input: "PEW518", wiring: "XLEX 30/31 → XA4 → K5", sheet: "28" },
-    { id: "P1008_10", tag: "PIA 1008.10",  desc: "Pressure",    off: 88,  min: 0, max: 4000,  unit: "",   input: "PEW522", wiring: "XLEX 32/33 → XA5 → K6", sheet: "29" },
-    { id: "P1008_20", tag: "PIA 1008.20",  desc: "Pressure",    off: 110, min: 0, max: 4000,  unit: "",   input: "PEW524", wiring: "XLEX 34/35 → XA6 → K7", sheet: "29" },
+    { id: "P1008_10", tag: "PISA 1008.10", msg: "PIA 1008.10",  desc: "Pressure",    off: 88,  min: 0, max: 4000,  unit: "mbar", input: "PEW522", wiring: "XLEX 32/33 → XA5 → K6", sheet: "29" },
+    { id: "P1008_20", tag: "PISA 1008.20", msg: "PIA 1008.20",  desc: "Pressure",    off: 110, min: 0, max: 4000,  unit: "mbar", input: "PEW524", wiring: "XLEX 34/35 → XA6 → K7", sheet: "29" },
     { id: "L1008_01", tag: "LISA 1008.01", desc: "Level",       off: 132, min: 0, max: 100,   unit: "%",  input: "PEW526", wiring: "XLEX 36/37 → XA7 → K8", sheet: "29" },
-    { id: "P1008_16", tag: "PIA 1008.16",  desc: "Pressure",    off: 154, min: 0, max: 4000,  unit: "",   input: "PEW528", wiring: "XLEX 38/39 → XA8 → K9", sheet: "29" },
-    { id: "P1008_26", tag: "PISA 1008.26", desc: "Pressure",    off: 176, min: 0, max: 4000,  unit: "",   input: "PEW530", wiring: "XLEX 40/41 → XA9 → K10", sheet: "30" },
-    { id: "P1016_15", tag: "PICA 1016.15", desc: "Pressure",    off: 198, min: 0, max: 16000, unit: "",   input: "PEW532", wiring: "XLEX 42/43 → XA10 → K11", sheet: "30" },
-    { id: "P1016_12", tag: "PISA 1016.12", desc: "Pressure",    off: 220, min: 0, max: 16000, unit: "",   input: "PEW534", wiring: "XLEX 44/45 → XA11 → K12", sheet: "30" },
-    { id: "Q1008_51", tag: "QICA 1008.51", desc: "Gas analysis", off: 242, min: 0, max: 21,   unit: "%",  input: "PEW536", wiring: "XE1 1/2, fuse F13", sheet: "30" },
+    { id: "P1008_16", tag: "PISA 1008.16",  desc: "Pressure",    off: 154, min: 0, max: 4000,  unit: "mbar", input: "PEW528", wiring: "XLEX 38/39 → XA8 → K9", sheet: "29" },
+    { id: "P1008_26", tag: "PISA 1008.26", desc: "Pressure",    off: 176, min: 0, max: 4000,  unit: "mbar", input: "PEW530", wiring: "XLEX 40/41 → XA9 → K10", sheet: "30" },
+    { id: "P1016_15", tag: "PICA 1016.15", desc: "Pressure",    off: 198, min: 0, max: 16000, unit: "mbar", input: "PEW532", wiring: "XLEX 42/43 → XA10 → K11", sheet: "30" },
+    { id: "P1016_12", tag: "PISA 1016.12", desc: "Pressure",    off: 220, min: 0, max: 16000, unit: "mbar", input: "PEW534", wiring: "XLEX 44/45 → XA11 → K12", sheet: "30" },
+    { id: "Q1008_51", tag: "QIA 1008.51", desc: "Oxygen", off: 242, min: 0, max: 21,   unit: "% O₂",  input: "PEW536", wiring: "XE1 1/2, fuse F13", sheet: "30" },
     { id: "T1008_50", tag: "TIA 1008.50",  desc: "Temperature", off: 264, min: 0, max: 1200,  unit: "°C", input: "PEW538", wiring: "XE 3/4, 4–20 mA, fuse F14.1", sheet: "31" },
     { id: "T1008_52", tag: "TICA 1008.52", desc: "Temperature", off: 286, min: 0, max: 1200,  unit: "°C", input: "PEW540", wiring: "XE 5/6, 4–20 mA, fuse F14.2", sheet: "31" },
-    { id: "P1008_12", tag: "P 1008.12",    desc: "Pressure (calculated)", off: 308, min: 0, max: 4000, unit: "", input: "calc", wiring: "Calculated in PLC", sheet: "" },
-    { id: "P1008_22", tag: "P 1008.22",    desc: "Pressure (calculated)", off: 330, min: 0, max: 4000, unit: "", input: "calc", wiring: "Calculated in PLC", sheet: "" },
+    { id: "P1008_12", tag: "PDISA 1008.12", desc: "Differential pressure (calculated)", off: 308, min: -1000, max: 4000, unit: "mbar", input: "calc", wiring: "Calculated in PLC", sheet: "" },
+    { id: "P1008_22", tag: "PDISA 1008.22", desc: "Differential pressure (calculated)", off: 330, min: -1000, max: 4000, unit: "mbar", input: "calc", wiring: "Calculated in PLC", sheet: "" },
     { id: "T1008_51", tag: "TIC 1008.51",  desc: "Temperature (from burner)", off: 352, min: 0, max: 1200, unit: "°C", input: "burner", wiring: "From Weishaupt burner", sheet: "" }
   ];
 
@@ -59,6 +59,9 @@
     // Visu / status (DB700)
     { id: "V_WayCV4",      addr: "DB700,X0.4",   label: "Way TO-CV4 selected" },
     { id: "V_WayCV5",      addr: "DB700,X0.5",   label: "Way TO-CV5 selected" },
+    { id: "V_AutoChange",  addr: "DB700,X0.6",   label: "Line 1/2 automatic changeover" },
+    { id: "P1_Sel",        addr: "DB251,X2.7",   label: "Pump selection (0 = TO-P1a, 1 = TO-P1b)" },
+    { id: "C_O2_LMN",      addr: "DB253,REAL30", label: "Controller CV1-4 output", unit: "%" },
     { id: "V_EStop",       addr: "DB700,X1.1",   label: "Emergency stop active" },
     { id: "V_FailDP",      addr: "DB700,X1.2",   label: "Communication fault to burner" },
     { id: "V_Fail230",     addr: "DB700,X2.0",   label: "Burner supply failure" },
@@ -119,6 +122,28 @@
     { id: "Q1_7", addr: "Q1.7", signal: "Burner start",              device: "16K1", term: "X100 7/12", sheet: "21 / 22" }
   ];
 
+
+  // ---- Valves (DB251 UDT_Valve: +0.1 collective fault, +2.0 manual, +4 synoptic word) ----
+  var VALVES = [
+    { id: "TO_CV2", name: "TO-CV2", base: 456, open: "I0_0", closed: "I0_1", out: "Q0_0" },
+    { id: "TO_CV3", name: "TO-CV3", base: 470, open: "I0_2", closed: "I0_3", out: "Q0_1" },
+    { id: "TO_CV4", name: "TO-CV4", base: 484, open: "I0_4", closed: "I0_5", out: "Q0_4" },
+    { id: "TO_CV5", name: "TO-CV5", base: 498, open: "I0_6", closed: "I0_7", out: "Q0_5" },
+    { id: "TO_P1a_CV1", name: "TO-P1a-CV1", base: 512, out: "Q0_2" },
+    { id: "TO_P1b_CV1", name: "TO-P1b-CV1", base: 526, out: "Q0_3" },
+    { id: "ST_CV1",    name: "ST-CV1",    base: 540, pos: "DB253,REAL118", posTxt: "DB253.DBD118 (controller output)" },
+    { id: "TO_O2_CV1", name: "TO-O2-CV1", base: 554, pos: "DB251,REAL780", posTxt: "DB251.DBD780" },
+    { id: "TO_O2_CV2", name: "TO-O2-CV2", base: 568, pos: "DB251,REAL784", posTxt: "DB251.DBD784" },
+    { id: "TO_O2_CV3", name: "TO-O2-CV3", base: 582, pos: "DB251,REAL788", posTxt: "DB251.DBD788" },
+    { id: "TO_O2_CV4", name: "TO-O2-CV4", base: 596, pos: "DB251,REAL792", posTxt: "DB251.DBD792" },
+    { id: "TO_O2_CV5", name: "TO-O2-CV5", base: 610, pos: "DB253,REAL74", posTxt: "DB253.DBD74 (controller output)" }
+  ];
+  // ---- Motors (DB251 UDT_Motor: +0.1 collective fault, +0.6 repair switch, +2.0 manual) ----
+  var MOTORS = [
+    { id: "TO_P1a", name: "TO-P1a", base: 0,  run: "I1_2", cmd: "Q1_0" },
+    { id: "TO_P1b", name: "TO-P1b", base: 38, run: "I1_3", cmd: "Q1_1" }
+  ];
+
   // ---- Synoptic bit meanings ----
   var SYNOPTICS = {
     burner: [
@@ -155,12 +180,22 @@
     POINTS.forEach(function (p) { items[p.id] = p.addr; });
     INPUTS.forEach(function (p) { items[p.id] = p.addr; });
     OUTPUTS.forEach(function (p) { items[p.id] = p.addr; });
+    VALVES.forEach(function (v) {
+      items[v.id + "_F"] = "DB251,X" + v.base + ".1";
+      items[v.id + "_M"] = "DB251,X" + (v.base + 2) + ".0";
+      if (v.pos) items[v.id + "_POS"] = v.pos;
+    });
+    MOTORS.forEach(function (m) {
+      items[m.id + "_F"] = "DB251,X" + m.base + ".1";
+      items[m.id + "_REP"] = "DB251,X" + m.base + ".6";
+      items[m.id + "_M"] = "DB251,X" + (m.base + 2) + ".0";
+    });
     return items;
   }
 
   var TAGS = {
     plc: { rack: 0, slot: 2, model: "S7-300 CPU 314C-2 PN/DP" },
-    ANALOGS: ANALOGS, POINTS: POINTS, INPUTS: INPUTS, OUTPUTS: OUTPUTS,
+    ANALOGS: ANALOGS, POINTS: POINTS, INPUTS: INPUTS, OUTPUTS: OUTPUTS, VALVES: VALVES, MOTORS: MOTORS,
     SYNOPTICS: SYNOPTICS, plcItems: plcItems
   };
 

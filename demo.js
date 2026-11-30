@@ -16,7 +16,8 @@
     { id: "f1",       name: "Burner supply breaker F1 tripped" },
     { id: "wfail",    name: "Weishaupt burner failure" },
     { id: "comms",    name: "Comms fault to burner" },
-    { id: "pump",     name: "Pump TO-P1a not running" }
+    { id: "pump",     name: "Pump TO-P1a not running" },
+    { id: "valve",    name: "Valve TO-CV2 failure" }
   ];
 
   var T = root.TAGS;
@@ -131,6 +132,19 @@
     v.S_CV4 = (burnerOk ? 1 : 0) | (1 << 5);
     v.S_CV5 = (burnerOk ? 1 : 0);
     v.S_CV2 = 0; v.S_CV3 = 0; v.S_P1a = 0; v.S_STCV1 = 0;
+
+    // Valves and pumps (as seen on the panel: most valves in Manual, pump b selected)
+    T.VALVES.forEach(function (x) { v[x.id + "_F"] = 0; v[x.id + "_M"] = 0; });
+    ["TO_CV2", "TO_CV4", "TO_CV5", "TO_P1a_CV1", "TO_P1b_CV1", "TO_O2_CV5"].forEach(function (k) { v[k + "_M"] = 1; });
+    if (s === "valve") { v.TO_CV2_F = 1; v.I0_0 = 0; v.I0_1 = 0; }
+    var lmn = burnerOk ? 42 + noise(3) : 0;
+    v.C_O2_LMN = lmn;
+    v.TO_O2_CV1_POS = lmn; v.TO_O2_CV2_POS = lmn; v.TO_O2_CV3_POS = burnerOk ? 18 + noise(2) : 0; v.TO_O2_CV4_POS = 0;
+    v.TO_O2_CV5_POS = 100;
+    v.ST_CV1_POS = burnerOk ? 35 + noise(2) : 0;
+    T.MOTORS.forEach(function (m) { v[m.id + "_F"] = 0; v[m.id + "_REP"] = 0; v[m.id + "_M"] = 0; });
+    v.P1_Sel = 0;
+    v.V_AutoChange = 0;
 
     return { ok: true, connected: true, demo: true, ts: Date.now(), values: v };
   }

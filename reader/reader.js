@@ -105,7 +105,7 @@ const server = http.createServer(function (req, res) {
   if (req.method !== "GET") { res.writeHead(405); return res.end(); }
   if (url === "/api/data") {
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
-    return res.end(JSON.stringify(latest));
+    return res.end(JSON.stringify(Object.assign({ plcIp: cfg.plcIp }, latest)));
   }
   if (url === "/api/status") {
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });

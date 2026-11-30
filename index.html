@@ -21,9 +21,9 @@
 </header>
 
 <nav class="tabs" id="tabs">
-  <button data-view="burner" class="active">Burner</button>
+  <button data-view="burner" class="active">Panel</button>
   <button data-view="overview">Overview</button>
-  <button data-view="alarms">Alarms <span class="badge" id="alarmBadge" hidden>0</span></button>
+  <button data-view="alarms">Messages <span class="badge" id="alarmBadge" hidden>0</span></button>
   <button data-view="fault">Fault finding <span class="lock" id="lockIcon">🔒</span></button>
   <button data-view="settings">Settings</button>
 </nav>
@@ -40,79 +40,11 @@
     <div class="panel-bezel">
       <div class="panel-top"><span class="siemens">SIEMENS</span><span class="simatic">SIMATIC PANEL</span></div>
       <div class="panel-screen">
-        <svg id="hmi" viewBox="0 0 480 290" role="img" aria-label="Burner TO-H1 screen">
-          <defs>
-            <linearGradient id="hdr" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3a8be0"/><stop offset="1" stop-color="#0a4ea8"/></linearGradient>
-            <linearGradient id="tube" x1="0" x2="1"><stop offset="0" stop-color="#6c7178"/><stop offset=".45" stop-color="#e9ecef"/><stop offset="1" stop-color="#5b6066"/></linearGradient>
-            <linearGradient id="flameG" x1="0" x2="0" y1="1" y2="0"><stop offset="0" stop-color="#ffd23f"/><stop offset=".5" stop-color="#ff7a1a"/><stop offset="1" stop-color="#e3261b"/></linearGradient>
-            <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#cfd5dc"/><circle cx="1" cy="1" r=".6" fill="#bac2cb"/></pattern>
-          </defs>
-          <rect width="480" height="290" fill="url(#dots)"/>
-          <!-- header -->
-          <rect width="480" height="20" fill="url(#hdr)"/>
-          <text x="6" y="14" class="h-title">Burner TO-H1</text>
-          <g class="h-btn" data-go="overview"><rect x="352" y="2" width="58" height="16" fill="#f0c419" stroke="#7a6100"/><text x="381" y="14" text-anchor="middle">HOME</text></g>
-          <g class="h-btn" data-go="alarms"><rect x="414" y="2" width="60" height="16" fill="#e7ebf0" stroke="#55606c"/><text x="444" y="14" text-anchor="middle">alarms</text></g>
-
-          <!-- left value boxes -->
-          <text x="12" y="34" class="lbl">TICA 1008.52</text>
-          <rect x="12" y="37" width="92" height="22" class="vbox"/><text id="v_T52" x="100" y="53" class="val" text-anchor="end">---</text>
-          <rect id="h_T52" x="108" y="37" width="20" height="22" class="hbox"/><text id="ht_T52" x="118" y="53" class="htxt" text-anchor="middle"></text>
-
-          <text x="12" y="80" class="lbl">TIA 1008.50</text>
-          <rect x="12" y="83" width="92" height="22" class="vbox"/><text id="v_T50" x="100" y="99" class="val" text-anchor="end">---</text>
-          <rect id="h_T50" x="108" y="83" width="20" height="22" class="hbox"/><text id="ht_T50" x="118" y="99" class="htxt" text-anchor="middle"></text>
-
-          <text x="12" y="126" class="lbl">TIC 1008.51</text>
-          <rect x="12" y="129" width="92" height="22" class="vbox"/><text id="v_T51" x="100" y="145" class="val" text-anchor="end">---</text>
-          <rect id="h_T51" x="108" y="129" width="20" height="22" class="hbox"/><text id="ht_T51" x="118" y="145" class="htxt" text-anchor="middle"></text>
-
-          <rect id="st_box" x="28" y="168" width="92" height="38" fill="#9aa3ad" stroke="#333"/>
-          <text id="st_txt1" x="74" y="184" text-anchor="middle" class="stt">BURNER</text>
-          <text id="st_txt2" x="74" y="199" text-anchor="middle" class="stt">---</text>
-
-          <!-- burner tube -->
-          <rect x="161" y="24" width="14" height="18" fill="url(#tube)" stroke="#444" stroke-width=".6"/>
-          <rect x="150" y="40" width="36" height="182" rx="6" fill="url(#tube)" stroke="#444" stroke-width=".8"/>
-          <line x1="150" y1="70" x2="186" y2="70" stroke="#7d838a" stroke-width=".6"/>
-          <line x1="150" y1="190" x2="186" y2="190" stroke="#7d838a" stroke-width=".6"/>
-          <g id="flame" opacity="0">
-            <path d="M168 220 C156 212 158 200 163 192 C163 200 167 202 168 196 C168 188 172 184 170 176 C178 186 182 198 178 208 C176 214 173 218 168 220 Z" fill="url(#flameG)"/>
-            <path d="M168 219 C163 214 164 207 167 202 C168 207 170 207 171 204 C174 210 173 216 168 219 Z" fill="#fff3b0"/>
-          </g>
-
-          <!-- safety thermostat -->
-          <rect id="kfm_box" x="212" y="28" width="132" height="32" fill="#f0c419" stroke="#333"/>
-          <text id="kfm_t1" x="278" y="41" text-anchor="middle" class="stt">Safety Thermostat</text>
-          <text id="kfm_t2" x="278" y="54" text-anchor="middle" class="stt">---</text>
-
-          <text x="214" y="80" class="lbl2">Flame</text>
-          <rect x="264" y="69" width="68" height="15" class="vbox"/><text id="v_flame" x="328" y="80.5" class="val2" text-anchor="end">---</text>
-          <text x="214" y="98" class="lbl2">Power</text>
-          <rect x="264" y="87" width="68" height="15" class="vbox"/><text id="v_power" x="328" y="98.5" class="val2" text-anchor="end">---</text>
-
-          <rect x="206" y="110" width="146" height="132" fill="none" stroke="#56606b" stroke-width=".8"/>
-          <text x="279" y="125" text-anchor="middle" class="lbl2">Burner Setpoint</text>
-          <rect x="238" y="130" width="82" height="22" fill="#f0c419" stroke="#333"/><text id="v_sp" x="279" y="146" text-anchor="middle" class="val">---</text>
-          <rect id="on_box" x="216" y="166" width="126" height="28" fill="#9aa3ad" stroke="#333"/><text x="279" y="184" text-anchor="middle" class="btn-t">Burner On</text>
-          <rect id="off_box" x="216" y="204" width="126" height="28" fill="#9aa3ad" stroke="#333"/><text x="279" y="222" text-anchor="middle" class="btn-t">Burner Off</text>
-
-          <!-- status lamps (added: not on the original screen) -->
-          <rect x="362" y="28" width="110" height="140" fill="#e3e7ec" stroke="#56606b" stroke-width=".8"/>
-          <text x="417" y="41" text-anchor="middle" class="lbl2">Status</text>
-          <g id="lamps"></g>
-
-          <!-- synoptic button -->
-          <g class="h-btn" id="synBtn"><rect x="6" y="240" width="70" height="18" fill="#2d6fd2" stroke="#123"/><text x="41" y="253" text-anchor="middle" fill="#fff" class="small-btn">Synoptic</text></g>
-
-          <!-- alarm line -->
-          <rect x="0" y="266" width="480" height="24" fill="#f4f5f6" stroke="#9aa3ad"/>
-          <text id="alarmLine" x="8" y="282" class="alarm-line">---</text>
-        </svg>
+        <div id="panelPages"></div>
       </div>
       <div class="panel-bottom"><span>TOUCH</span></div>
     </div>
-    <p class="note">Read-only copy of the Burner TO-H1 screen. Buttons on the real panel are shown here as status only; this app never sends commands to the PLC.</p>
+    <p class="note">Read-only copy of the TP277 touch panel screens. Use HOME and back like on the panel. Buttons that would change the plant (Burner On/Off, ACK, Manual) are shown as status only: this app never sends commands to the PLC.</p>
   </section>
 
   <!-- ===== Overview ===== -->
@@ -180,15 +112,14 @@
       <button class="btn-small" id="savePin">Save PIN</button>
       <span class="muted" id="pinSaved"></span>
     </div>
-    <h2>App version &amp; updates</h2>
+    <h2>App version</h2>
     <div class="setting inline">
       <span>Version: <b id="appVer">-</b></span>
-      <button class="btn-small" id="updBtn">Check for updates</button>
+      <button class="btn-small" id="updBtn">Update</button>
     </div>
     <p class="muted" id="updMsg"></p>
     <h2>About</h2>
     <p class="muted">Monitors the Afterburner TO-H1 (Siemens S7-300 CPU 314C-2 PN/DP). Addresses come from the STEP 7 program printout (2018) and the ASK GmbH drawing set 11/490/518. <strong>Read only:</strong> the app and the reader program never write to the PLC.</p>
-    <p class="muted">Built for MG Electrical and Maintenance.</p>
   </section>
 </main>
 
@@ -203,6 +134,7 @@
 <script src="version.js"></script>
 <script src="tags.js"></script>
 <script src="demo.js"></script>
+<script src="panel.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
