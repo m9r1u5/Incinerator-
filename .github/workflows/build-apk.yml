@@ -135,3 +135,12 @@ jobs:
           body: Debug APK of the Incinerator Monitor. Download IncineratorMonitor.apk on the phone and install it.
           files: IncineratorMonitor.apk
           make_latest: true
+
+      - name: Stamp the web app (GitHub Pages) with the same build number
+        run: |
+          echo 'window.APP_BUILD = "${{ github.run_number }}";' > version.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add version.js
+          git commit -m "Web app build ${{ github.run_number }} [skip ci]" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
