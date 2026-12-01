@@ -524,19 +524,10 @@
   var isApk = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   var build = String(window.APP_BUILD || "dev");
   $("appVer").textContent = (isApk ? "Android app" : "Web app") + " · build " + build;
-  // Show the newest build on GitHub next to this one, so you can see if an update is waiting.
   function latestBuild() {
     return fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { cache: "no-store" })
-      .then(function (r) { if (!r.ok) throw new Error("GitHub answered " + r.status); return r.json(); });
+      .then(function (r) { if (!r.ok) throw new Error("Server answered " + r.status); return r.json(); });
   }
-  latestBuild().then(function (rel) {
-    var latest = parseInt(String(rel.tag_name || "").replace(/\D/g, ""), 10);
-    var mine = parseInt(build, 10);
-    if (!latest) return;
-    $("appLatest").textContent = "Latest on GitHub: build " + latest +
-      (mine && mine >= latest ? " ✓ up to date" : " – press Update");
-    $("appLatest").className = mine && mine >= latest ? "ok-t" : "warn-t";
-  }).catch(function () { $("appLatest").textContent = ""; });
   $("updBtn").addEventListener("click", function () {
     var msg = $("updMsg");
     if (!isApk) {
@@ -546,13 +537,13 @@
       catch (e) { done(); }
       return;
     }
-    msg.textContent = "Checking GitHub…";
+    msg.textContent = "Checking for updates…";
     latestBuild()
       .then(function (rel) {
         var latest = parseInt(String(rel.tag_name || "").replace(/\D/g, ""), 10);
         var mine = parseInt(build, 10);
         var asset = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
-        if (!asset || !latest) { msg.textContent = "No APK found on GitHub."; return; }
+        if (!asset || !latest) { msg.textContent = "No update found."; return; }
         if (mine && latest <= mine) { msg.textContent = "You have the latest version (build " + mine + ")."; return; }
         msg.textContent = "Downloading build " + latest + "… Open the downloaded file to install it over this version.";
         location.href = asset.browser_download_url;
