@@ -17,7 +17,8 @@
     { id: "wfail",    name: "Weishaupt burner failure" },
     { id: "comms",    name: "Comms fault to burner" },
     { id: "pump",     name: "Pump TO-P1a not running" },
-    { id: "valve",    name: "Valve TO-CV2 failure" }
+    { id: "valve",    name: "Valve TO-CV2 failure" },
+    { id: "dp1",      name: "Line 1 closed: high differential pressure" }
   ];
 
   var T = root.TAGS;
@@ -143,6 +144,14 @@
     v.TO_O2_CV5_POS = 100;
     v.ST_CV1_POS = burnerOk ? 35 + noise(2) : 0;
     T.MOTORS.forEach(function (m) { v[m.id + "_F"] = 0; v[m.id + "_REP"] = 0; v[m.id + "_M"] = 0; });
+    if (s === "dp1") {
+      v.I0_4 = 0; v.I0_5 = 1; v.Q0_4 = 0; v.TO_CV4_M = 1;
+      v.P1008_12 = 3650; v.P1008_12_HH = 1; v.P1008_12_H = 1;
+      v.S_CV4 = 1 | (1 << 1) | (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7);
+      v.V_WayCV5 = 1; v.I0_6 = 1; v.I0_7 = 0; v.Q0_5 = 1; v.S_CV5 = 1 | (1 << 1) | (1 << 5) | (1 << 6);
+    } else {
+      v.S_CV4 = burnerOk ? (1 | (1 << 1) | (1 << 5) | (1 << 6)) : 0;
+    }
     v.P1_Sel = 0;
     v.V_AutoChange = 0;
 

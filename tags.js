@@ -98,8 +98,8 @@
     { id: "I1_7", addr: "I1.7", signal: "mGuard ready", device: "mGuard A4 RDY", sheet: "26", normal: 1 },
     { id: "I2_0", addr: "I2.0", signal: "KFM breaker F4 on", device: "F4 aux 11/14 (feeds KFM A5)", term: "XF8:4", sheet: "27 / 14", normal: 1 },
     { id: "I2_1", addr: "I2.1", signal: "Condensate tank overfull", device: "External contact, cable 9101.01", term: "X100 13/16", sheet: "27" },
-    { id: "I2_2", addr: "I2.2", signal: "ACK way TO-CV4", device: "External contact", term: "X100 14/17", sheet: "27" },
-    { id: "I2_3", addr: "I2.3", signal: "ACK way TO-CV5", device: "External contact", term: "X100 15/18", sheet: "27" }
+    { id: "I2_2", addr: "I2.2", signal: "Release Line 1 (TO-CV4)", device: "Local pushbutton HR 1008.10 at flame arrester TO-FA2a", term: "X100 14/17", sheet: "27" },
+    { id: "I2_3", addr: "I2.3", signal: "Release Line 2 (TO-CV5)", device: "Local pushbutton HR 1008.20 at flame arrester TO-FA2b", term: "X100 15/18", sheet: "27" }
   ];
 
   // ---- Digital outputs (sheets 20–22, 17, 14) ----

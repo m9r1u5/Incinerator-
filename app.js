@@ -145,7 +145,7 @@
       step("T 1008.25 not high-high", b(V.T1008_25_HH) == null ? null : b(V.T1008_25_HH) === 0, "DB250.DBX71.0",
         "TISA 1008.25 at " + anaTxt("T1008_25") + ". Transmitter wiring " + A.T1008_25.wiring + " (sheet 28).", { value: anaTxt("T1008_25"), fail: "T 1008.25 is in high-high alarm" }),
       step("LZA 1008.11 level alarm clear", b(V.LZA1008_11) == null ? null : b(V.LZA1008_11) === 0, "DB254.DBX0.0",
-        "Level switch LZA 1008.11 (NAMUR): XLEX 20/21 → barrier XA20 → amplifier K21 → input I1.0 (sheet 25). The alarm latches: acknowledge on the panel once the level is OK. Raw input I1.0 = " + (V.I1_0 == null ? "?" : V.I1_0) + ".", { fail: "LZA 1008.11 level alarm is active" })
+        "Level switch LZA 1008.11 (NAMUR): XLEX 20/21 → barrier XA20 → amplifier K21 → input I1.0 (sheet 25). Overfill protection: also shuts the burner off and closes TO-CV4 and TO-CV5. The alarm latches: acknowledge on the panel once the level is OK. Raw input I1.0 = " + (V.I1_0 == null ? "?" : V.I1_0) + ".", { fail: "LZA 1008.11 level alarm is active" })
     ];
     var result = step("PLC enables the burner", b(V.B_EnablePLC) == null ? null : b(V.B_EnablePLC) === 1, "DB256.DBX4.0",
       "Result of the steps above. Drives output Q1.7 'Burner start' (16K1 → X100 7/12).");
@@ -194,6 +194,54 @@
       step("T 1008.20 not high-high", b(V.T1008_20_HH) == null ? null : b(V.T1008_20_HH) === 0, "DB250.DBX27.0", "TISA 1008.20 at " + anaTxt("T1008_20") + ", wiring " + A.T1008_20.wiring + ".")
     ];
   }
+
+
+  // ----- Lines 1 & 2 (TO-CV4 / TO-CV5) -----
+  // Program synoptic bits (DB251) + operating manual (Meinken 2020): a line opens when TIA 1008.50 is
+  // reached and PISA 1008.16/26 has the required vacuum; too much differential pressure closes the valve
+  // and switches it to Manual CLOSE until the flame arrester is cleaned and HR 1008.10/20 is pressed.
+  function lineSteps(n) {
+    var cv = n === 1 ? "TO_CV4" : "TO_CV5", syn = n === 1 ? V.S_CV4 : V.S_CV5;
+    var vac = n === 1 ? "PISA 1008.16" : "PISA 1008.26", dp = n === 1 ? "PDISA 1008.12" : "PDISA 1008.22";
+    var fa = n === 1 ? "TO-FA2a" : "TO-FA2b", hr = n === 1 ? "HR 1008.10" : "HR 1008.20", rel = n === 1 ? "I2_2" : "I2_3";
+    var pv = n === 1 ? "P1008_16" : "P1008_26", pd = n === 1 ? "P1008_12" : "P1008_22";
+    var way = b(n === 1 ? V.V_WayCV4 : V.V_WayCV5);
+    var openSw = b(V[n === 1 ? "I0_4" : "I0_6"]), closedSw = b(V[n === 1 ? "I0_5" : "I0_7"]);
+    var sb = function (i) { return bit(syn, i); };
+    var man = b(V[cv + "_M"]), affected = sb(7);
+    return [
+      step("Line " + n + " selected", way == null ? null : way === 1, "DB700.DBX0." + (n === 1 ? 4 : 5),
+        "Line " + n + " must be selected on the TO-CV4/5 screen. Both lines may run together, or one alone while the other is in maintenance."),
+      step("Burner on", sb(0) == null ? null : sb(0) === 1, "synoptic I0", "The line only opens with the burner commanded on and running."),
+      step("Furnace temperature reached", sb(6) == null ? null : sb(6) === 1, "synoptic I6",
+        "The manual says the line opens once TIA 1008.50 has reached temperature (TIA 1008.50 = " + anaTxt("T1008_50") + "; TIC 1008.51 = " + anaTxt("T1008_51") + ")."),
+      step("Vacuum available at " + vac, sb(1) == null ? null : sb(1) === 1, "synoptic I1",
+        vac + " = " + anaTxt(pv) + ". The vacuum comes from the steam ejector: check motive steam pressure PICA 1016.15 (" + anaTxt("P1016_15") + ") and steam valve ST-CV1."),
+      step("Differential pressure OK (" + dp + ")", affected == null ? null : affected === 0, "synoptic I7 / I4",
+        dp + " = " + anaTxt(pd) + ". If the differential pressure gets too high the valve closes and goes to Manual CLOSE. Clean flame arrester " + fa + ", then press local pushbutton " + hr + " at the flame arrester (input " + rel.replace("_", ".") + ") to release the line again."),
+      step("Not held in Manual CLOSE", man == null ? null : !(man === 1 && openSw !== 1), "DB251 manual bit",
+        man === 1 && openSw !== 1 ? "The valve is in Manual and closed. After a differential-pressure trip it stays in Manual CLOSE until released with " + hr + " at " + fa + "." :
+        (man === 1 ? "The valve is in Manual but open." : "Valve " + (n === 1 ? "TO-CV4" : "TO-CV5") + " is in Automatic.")),
+      step("LZA 1008.11 overfill protection clear", b(V.LZA1008_11) == null ? null : b(V.LZA1008_11) === 0, "DB254.DBX0.0",
+        "When LZA 1008.11 trips, the burner shuts off and TO-CV4 and TO-CV5 both close."),
+      step("Valve position", (openSw == null || closedSw == null) ? null : openSw === 1 && closedSw === 0, n === 1 ? "I0.4 / I0.5" : "I0.6 / I0.7",
+        openSw === 1 && closedSw === 0 ? "Open." : (closedSw === 1 && openSw === 0 ? "Closed." : "No clear position: check limit switches " + (n === 1 ? "G01008.10 / .11 (XLEX 12–15)" : "G01008.20 / .21 (XLEX 16–19)") + "."), { info: true })
+    ];
+  }
+
+
+  // Operating manual summary (Meinken Engineering, "Leitsystem der Thermischen Nachverbrennung", 30.11.2020)
+  var HOWTO = [
+    ["Vessel TO-R1", "Shows the level in TO-R1. TO-CV2 and TO-CV3 open the routes to atmosphere; their temperatures are TISA 1008.10 and TISA 1008.20. A high-high on TISA 1008.10 or 1008.20, or overfill protection LSA 1008.10, shuts down the upstream process. Overfill protection LZA 1008.11 also shuts the burner off and closes the process gas valves TO-CV4 and TO-CV5."],
+    ["Process gas valves TO-CV4 and TO-CV5", "Ball valves, normally in Automatic. If the differential pressure in a route gets too high, its valve closes and goes to Manual CLOSE. After the flame arrester is cleaned, release the route with the local pushbutton HR 1008.10 (Line 1, at TO-FA2a) or HR 1008.20 (Line 2, at TO-FA2b). These pushbuttons are PLC inputs I2.2 and I2.3."],
+    ["Lines 1 and 2", "When TIA 1008.50 has reached temperature and there is enough vacuum at PISA 1008.16 or PISA 1008.26, TO-CV4 or TO-CV5 opens. The lines can run separately (maintenance on one while the other runs) or together."],
+    ["Air dampers and burner", "The four air dampers TO-O2-CV1 to CV4 around the furnace are controlled on TICA 1008.52. Damper TO-O2-CV5 under the furnace is controlled with the burner on TIC 1008.51. If the safety thermostat trips, the burner goes to fault and the indication flashes: acknowledge with ACK Safety Thermostat."],
+    ["Motive steam (ST-CV1)", "The vacuum that draws the gases into the furnace comes from a steam ejector. Steam valve ST-CV1 controls the motive steam pressure on PICA 1016.15. No steam pressure means no vacuum, so the lines cannot open."],
+    ["Alarm limits", "Every measurement has four alarm limits (LowLow, Low, High, HighHigh) plus switching values, set on the panel by touching the measured value. This app only shows them."],
+    ["Messages and trends on the panel", "The panel keeps up to 1,500 messages and a trend per measurement (100,000 values at 15 s, about 17 days) on its SD card, oldest overwritten first. Only remove the SD card after Shutdown Runtime. After a power failure the archive may need Reset Archives (press it, then touch the logo while it flashes)."],
+    ["Switching on and off", "Main switch Q1 starts the panel. To switch off: System → Shutdown Runtime, then main switch Q1."]
+  ].map(function (h) { return '<div class="steps"><div class="steps-title">' + h[0] + '</div><div class="step info" style="display:block"><div class="where" style="color:var(--text);font-size:14px">' + h[1] + '</div></div></div>'; }).join("") +
+    '<p class="muted">Source: Meinken Engineering operating manual, 30 Nov 2020 (German original and English copy). The manual describes a 19-inch panel PC; the site has the 6-inch TP277, but the process description is the same.</p>';
 
   // ---------- rendering ----------
   function stepHtml(s) {
@@ -325,6 +373,11 @@
         step("E-stop signal to external (KN1 63/64)", estop ? false : (V.I1_4 == null ? null : true), "X100 4/9", "Sheet 22.")
       ]);
 
+    $("sub-lines").innerHTML = '<p class="muted">Why is TO-CV4 or TO-CV5 closed? Built from the PLC program and the Meinken operating manual (2020). Raw synoptic bits: confirm their meaning once connected live.</p>' +
+      stepsBlock("Line 1: TO-CV4", lineSteps(1)) + stepsBlock("Line 2: TO-CV5", lineSteps(2));
+
+
+    $("sub-howto").innerHTML = HOWTO;
     var f = feedChain();
     $("sub-feed").innerHTML = stepsBlock("Feed release to the external installation", f.concat([
       step("Enable feed output (13K1)", b(V.Q1_4) == null ? null : b(V.Q1_4) === 1, "Q1.4", "Result of the conditions above.")
