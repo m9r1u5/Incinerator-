@@ -16,23 +16,23 @@
   // ---- Analog values (DB250, UDT ANA_Value: REAL at +0, alarm bits at +5.0..+5.3) ----
   // alarm bits: +5.0 high-high, +5.1 high, +5.2 low, +5.3 low-low
   var ANALOGS = [
-    { id: "T1008_10", tag: "TISA 1008.10", desc: "Temperature", off: 0,   min: 0, max: 250,   unit: "°C", input: "PEW512", wiring: "XLEX 24/25 → XA1 → K2", sheet: "28" },
-    { id: "T1008_20", tag: "TISA 1008.20", desc: "Temperature", off: 22,  min: 0, max: 250,   unit: "°C", input: "PEW514", wiring: "XLEX 26/27 → XA2 → K3", sheet: "28" },
-    { id: "T1008_15", tag: "TISA 1008.15", desc: "Temperature", off: 44,  min: 0, max: 250,   unit: "°C", input: "PEW516", wiring: "XLEX 28/29 → XA3 → K4", sheet: "28" },
-    { id: "T1008_25", tag: "TISA 1008.25", desc: "Temperature", off: 66,  min: 0, max: 250,   unit: "°C", input: "PEW518", wiring: "XLEX 30/31 → XA4 → K5", sheet: "28" },
-    { id: "P1008_10", tag: "PISA 1008.10", msg: "PIA 1008.10",  desc: "Pressure",    off: 88,  min: 0, max: 4000,  unit: "mbar", input: "PEW522", wiring: "XLEX 32/33 → XA5 → K6", sheet: "29" },
-    { id: "P1008_20", tag: "PISA 1008.20", msg: "PIA 1008.20",  desc: "Pressure",    off: 110, min: 0, max: 4000,  unit: "mbar", input: "PEW524", wiring: "XLEX 34/35 → XA6 → K7", sheet: "29" },
-    { id: "L1008_01", tag: "LISA 1008.01", desc: "Level",       off: 132, min: 0, max: 100,   unit: "%",  input: "PEW526", wiring: "XLEX 36/37 → XA7 → K8", sheet: "29" },
-    { id: "P1008_16", tag: "PISA 1008.16",  desc: "Pressure",    off: 154, min: 0, max: 4000,  unit: "mbar", input: "PEW528", wiring: "XLEX 38/39 → XA8 → K9", sheet: "29" },
-    { id: "P1008_26", tag: "PISA 1008.26", desc: "Pressure",    off: 176, min: 0, max: 4000,  unit: "mbar", input: "PEW530", wiring: "XLEX 40/41 → XA9 → K10", sheet: "30" },
-    { id: "P1016_15", tag: "PICA 1016.15", desc: "Pressure",    off: 198, min: 0, max: 16000, unit: "mbar", input: "PEW532", wiring: "XLEX 42/43 → XA10 → K11", sheet: "30" },
-    { id: "P1016_12", tag: "PISA 1016.12", desc: "Pressure",    off: 220, min: 0, max: 16000, unit: "mbar", input: "PEW534", wiring: "XLEX 44/45 → XA11 → K12", sheet: "30" },
-    { id: "Q1008_51", tag: "QIA 1008.51", desc: "Oxygen", off: 242, min: 0, max: 21,   unit: "% O₂",  input: "PEW536", wiring: "XE1 1/2, fuse F13", sheet: "30" },
-    { id: "T1008_50", tag: "TIA 1008.50",  desc: "Temperature", off: 264, min: 0, max: 1200,  unit: "°C", input: "PEW538", wiring: "XE 3/4, 4–20 mA, fuse F14.1", sheet: "31" },
-    { id: "T1008_52", tag: "TICA 1008.52", desc: "Temperature", off: 286, min: 0, max: 1200,  unit: "°C", input: "PEW540", wiring: "XE 5/6, 4–20 mA, fuse F14.2", sheet: "31" },
-    { id: "P1008_12", tag: "PDISA 1008.12", desc: "Differential pressure (calculated)", off: 308, min: -1000, max: 4000, unit: "mbar", input: "calc", wiring: "Calculated in PLC", sheet: "" },
-    { id: "P1008_22", tag: "PDISA 1008.22", desc: "Differential pressure (calculated)", off: 330, min: -1000, max: 4000, unit: "mbar", input: "calc", wiring: "Calculated in PLC", sheet: "" },
-    { id: "T1008_51", tag: "TIC 1008.51",  desc: "Temperature (from burner)", off: 352, min: 0, max: 1200, unit: "°C", input: "burner", wiring: "From Weishaupt burner", sheet: "" }
+    { id: "T1008_10", tag: "TISA 1008.10", desc: "Atmosphere line A after TO-CV2 / TO-FA3a", off: 0,   min: 0, max: 250,   unit: "°C", input: "PEW512", wiring: "XLEX 24/25 → XA1 → K2", sheet: "28" },
+    { id: "T1008_20", tag: "TISA 1008.20", desc: "Atmosphere line B after TO-CV3 / TO-FA3b", off: 22,  min: 0, max: 250,   unit: "°C", input: "PEW514", wiring: "XLEX 26/27 → XA2 → K3", sheet: "28" },
+    { id: "T1008_15", tag: "TISA 1008.15", desc: "Line 1 at TO-CV4 / flame arrester TO-FA1a", off: 44,  min: 0, max: 250,   unit: "°C", input: "PEW516", wiring: "XLEX 28/29 → XA3 → K4", sheet: "28" },
+    { id: "T1008_25", tag: "TISA 1008.25", desc: "Line 2 at TO-CV5 / flame arrester TO-FA2a", off: 66,  min: 0, max: 250,   unit: "°C", input: "PEW518", wiring: "XLEX 30/31 → XA4 → K5", sheet: "28" },
+    { id: "P1008_10", tag: "PISA 1008.10", msg: "PIA 1008.10",  desc: "Vessel TO-R1 pressure (0–4 bar abs)",    off: 88,  min: 0, max: 4000,  unit: "mbar", input: "PEW522", wiring: "XLEX 32/33 → XA5 → K6", sheet: "29" },
+    { id: "P1008_20", tag: "PISA 1008.20", msg: "PIA 1008.20",  desc: "Vessel TO-R1 pressure (0–4 bar abs)",    off: 110, min: 0, max: 4000,  unit: "mbar", input: "PEW524", wiring: "XLEX 34/35 → XA6 → K7", sheet: "29" },
+    { id: "L1008_01", tag: "LISA 1008.01", desc: "Vessel TO-R1 level (limits 10/20/80/90 %)",       off: 132, min: 0, max: 100,   unit: "%",  input: "PEW526", wiring: "XLEX 36/37 → XA7 → K8", sheet: "29" },
+    { id: "P1008_16", tag: "PISA 1008.16",  desc: "Line 1 at the furnace (0–4 bar abs)",    off: 154, min: 0, max: 4000,  unit: "mbar", input: "PEW528", wiring: "XLEX 38/39 → XA8 → K9", sheet: "29" },
+    { id: "P1008_26", tag: "PISA 1008.26", desc: "Line 2 at the furnace (0–4 bar abs)",    off: 176, min: 0, max: 4000,  unit: "mbar", input: "PEW530", wiring: "XLEX 40/41 → XA9 → K10", sheet: "30" },
+    { id: "P1016_15", tag: "PICA 1016.15", desc: "Motive steam after ST-CV1 (0–16 bar abs)",    off: 198, min: 0, max: 16000, unit: "mbar", input: "PEW532", wiring: "XLEX 42/43 → XA10 → K11", sheet: "30" },
+    { id: "P1016_12", tag: "PISA 1016.12", desc: "Steam supply before ST-CV1 (0–16 bar abs)",    off: 220, min: 0, max: 16000, unit: "mbar", input: "PEW534", wiring: "XLEX 44/45 → XA11 → K12", sheet: "30" },
+    { id: "Q1008_51", tag: "QIA 1008.51", desc: "Oxygen in the stack", off: 242, min: 0, max: 21,   unit: "% O₂",  input: "PEW536", wiring: "XE1 1/2, fuse F13", sheet: "30" },
+    { id: "T1008_50", tag: "TIA 1008.50",  desc: "Furnace TO-H1 (TISA 1008.50 on the P&ID)", off: 264, min: 0, max: 1200,  unit: "°C", input: "PEW538", wiring: "XE 3/4, 4–20 mA, fuse F14.1", sheet: "31" },
+    { id: "T1008_52", tag: "TICA 1008.52", desc: "Stack, controls dampers TO-O2-CV1–4", off: 286, min: 0, max: 1200,  unit: "°C", input: "PEW540", wiring: "XE 5/6, 4–20 mA, fuse F14.2", sheet: "31" },
+    { id: "P1008_12", tag: "PDISA 1008.12", desc: "Line 1 differential pressure (flame arresters)", off: 308, min: -1000, max: 4000, unit: "mbar", input: "calc", wiring: "Calculated in PLC", sheet: "" },
+    { id: "P1008_22", tag: "PDISA 1008.22", desc: "Line 2 differential pressure (flame arresters)", off: 330, min: -1000, max: 4000, unit: "mbar", input: "calc", wiring: "Calculated in PLC", sheet: "" },
+    { id: "T1008_51", tag: "TIC 1008.51",  desc: "Furnace, controls burner and TO-O2-CV5", off: 352, min: 0, max: 1200, unit: "°C", input: "burner", wiring: "From Weishaupt burner", sheet: "" }
   ];
 
   // ---- Single PLC values ----
@@ -98,8 +98,8 @@
     { id: "I1_7", addr: "I1.7", signal: "mGuard ready", device: "mGuard A4 RDY", sheet: "26", normal: 1 },
     { id: "I2_0", addr: "I2.0", signal: "KFM breaker F4 on", device: "F4 aux 11/14 (feeds KFM A5)", term: "XF8:4", sheet: "27 / 14", normal: 1 },
     { id: "I2_1", addr: "I2.1", signal: "Condensate tank overfull", device: "External contact, cable 9101.01", term: "X100 13/16", sheet: "27" },
-    { id: "I2_2", addr: "I2.2", signal: "Release Line 1 (TO-CV4)", device: "Local pushbutton HR 1008.10 at flame arrester TO-FA2a", term: "X100 14/17", sheet: "27" },
-    { id: "I2_3", addr: "I2.3", signal: "Release Line 2 (TO-CV5)", device: "Local pushbutton HR 1008.20 at flame arrester TO-FA2b", term: "X100 15/18", sheet: "27" }
+    { id: "I2_2", addr: "I2.2", signal: "Release Line 1 (TO-CV4)", device: "Local pushbutton HR 1008.10 at TO-CV4 (Line 1, flame arresters TO-FA1a/b)", term: "X100 14/17", sheet: "27" },
+    { id: "I2_3", addr: "I2.3", signal: "Release Line 2 (TO-CV5)", device: "Local pushbutton HR 1008.20 at TO-CV5 (Line 2, flame arresters TO-FA2a/b)", term: "X100 15/18", sheet: "27" }
   ];
 
   // ---- Digital outputs (sheets 20–22, 17, 14) ----

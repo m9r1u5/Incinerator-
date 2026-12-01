@@ -203,7 +203,7 @@
   function lineSteps(n) {
     var cv = n === 1 ? "TO_CV4" : "TO_CV5", syn = n === 1 ? V.S_CV4 : V.S_CV5;
     var vac = n === 1 ? "PISA 1008.16" : "PISA 1008.26", dp = n === 1 ? "PDISA 1008.12" : "PDISA 1008.22";
-    var fa = n === 1 ? "TO-FA2a" : "TO-FA2b", hr = n === 1 ? "HR 1008.10" : "HR 1008.20", rel = n === 1 ? "I2_2" : "I2_3";
+    var fa = n === 1 ? "TO-FA1a / TO-FA1b" : "TO-FA2a / TO-FA2b", hr = n === 1 ? "HR 1008.10" : "HR 1008.20", rel = n === 1 ? "I2_2" : "I2_3";
     var pv = n === 1 ? "P1008_16" : "P1008_26", pd = n === 1 ? "P1008_12" : "P1008_22";
     var way = b(n === 1 ? V.V_WayCV4 : V.V_WayCV5);
     var openSw = b(V[n === 1 ? "I0_4" : "I0_6"]), closedSw = b(V[n === 1 ? "I0_5" : "I0_7"]);
@@ -218,7 +218,7 @@
       step("Vacuum available at " + vac, sb(1) == null ? null : sb(1) === 1, "synoptic I1",
         vac + " = " + anaTxt(pv) + ". The vacuum comes from the steam ejector: check motive steam pressure PICA 1016.15 (" + anaTxt("P1016_15") + ") and steam valve ST-CV1."),
       step("Differential pressure OK (" + dp + ")", affected == null ? null : affected === 0, "synoptic I7 / I4",
-        dp + " = " + anaTxt(pd) + ". If the differential pressure gets too high the valve closes and goes to Manual CLOSE. Clean flame arrester " + fa + ", then press local pushbutton " + hr + " at the flame arrester (input " + rel.replace("_", ".") + ") to release the line again."),
+        dp + " = " + anaTxt(pd) + ". If the differential pressure gets too high the valve closes and goes to Manual CLOSE. Clean flame arresters " + fa + ", then press local pushbutton " + hr + " at " + (n === 1 ? "TO-CV4" : "TO-CV5") + " (input " + rel.replace("_", ".") + ") to release the line again."),
       step("Not held in Manual CLOSE", man == null ? null : !(man === 1 && openSw !== 1), "DB251 manual bit",
         man === 1 && openSw !== 1 ? "The valve is in Manual and closed. After a differential-pressure trip it stays in Manual CLOSE until released with " + hr + " at " + fa + "." :
         (man === 1 ? "The valve is in Manual but open." : "Valve " + (n === 1 ? "TO-CV4" : "TO-CV5") + " is in Automatic.")),
@@ -232,8 +232,9 @@
 
   // Operating manual summary (Meinken Engineering, "Leitsystem der Thermischen Nachverbrennung", 30.11.2020)
   var HOWTO = [
+    ["Process flow (P&ID 7016a-11-A1)", "Process gases arrive on TO-Line I and II into vessel TO-R1, which collects condensate (level LISA 1008.01, overfill switches LSA 1008.10 at 80 % and LZA 1008.11 at 85 %, pressure PISA 1008.10/20, safety valve TO-ZSV1). From TO-R1 the gas goes to the furnace on TO-Line 1 (TO-CV4, flame arresters TO-FA1a at the valve and TO-FA1b at the furnace) and TO-Line 2 (TO-CV5, TO-FA2a and TO-FA2b), entering the furnace at nozzles N1 and N3. Emergency routes to atmosphere: Line A (TO-CV2, TO-FA3a, TISA 1008.10) and Line B (TO-CV3, TO-FA3b, TISA 1008.20). Condensate is pumped by TO-P1a/b through TO-P1a-CV1/TO-P1b-CV1; LZA on the condensate tank stops the pumps. Furnace TO-H1 has natural-gas burner TO-B1 and air dampers TO-O2-CV1–5; the stack has TICA 1008.52, the safety thermostat sensor TS 1008.53 (−10/600 °C) and oxygen QIA 1008.51. Motive steam: steam supply → PISA 1016.12 → ST-CV1 → PICA 1016.15 → steam ejector."],
     ["Vessel TO-R1", "Shows the level in TO-R1. TO-CV2 and TO-CV3 open the routes to atmosphere; their temperatures are TISA 1008.10 and TISA 1008.20. A high-high on TISA 1008.10 or 1008.20, or overfill protection LSA 1008.10, shuts down the upstream process. Overfill protection LZA 1008.11 also shuts the burner off and closes the process gas valves TO-CV4 and TO-CV5."],
-    ["Process gas valves TO-CV4 and TO-CV5", "Ball valves, normally in Automatic. If the differential pressure in a route gets too high, its valve closes and goes to Manual CLOSE. After the flame arrester is cleaned, release the route with the local pushbutton HR 1008.10 (Line 1, at TO-FA2a) or HR 1008.20 (Line 2, at TO-FA2b). These pushbuttons are PLC inputs I2.2 and I2.3."],
+    ["Process gas valves TO-CV4 and TO-CV5", "Ball valves, normally in Automatic. If the differential pressure in a route gets too high, its valve closes and goes to Manual CLOSE. After the flame arrester is cleaned, release the route with the local pushbutton HR 1008.10 (Line 1, at TO-CV4; flame arresters TO-FA1a/b) or HR 1008.20 (Line 2, at TO-CV5; flame arresters TO-FA2a/b). These pushbuttons are PLC inputs I2.2 and I2.3."],
     ["Lines 1 and 2", "When TIA 1008.50 has reached temperature and there is enough vacuum at PISA 1008.16 or PISA 1008.26, TO-CV4 or TO-CV5 opens. The lines can run separately (maintenance on one while the other runs) or together."],
     ["Air dampers and burner", "The four air dampers TO-O2-CV1 to CV4 around the furnace are controlled on TICA 1008.52. Damper TO-O2-CV5 under the furnace is controlled with the burner on TIC 1008.51. If the safety thermostat trips, the burner goes to fault and the indication flashes: acknowledge with ACK Safety Thermostat."],
     ["Motive steam (ST-CV1)", "The vacuum that draws the gases into the furnace comes from a steam ejector. Steam valve ST-CV1 controls the motive steam pressure on PICA 1016.15. No steam pressure means no vacuum, so the lines cannot open."],
