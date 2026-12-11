@@ -55,6 +55,7 @@
         schedule();
       });
   }
+  window.APPSTATE = function () { return { V: V, mode: mode, alarms: mode === "down" ? [] : activeAlarms() }; };
   function schedule() { setTimeout(poll, POLL_MS); }
   function useDemo() { mode = "demo"; lastTs = Date.now(); setValues(window.DEMO.tick().values); }
 

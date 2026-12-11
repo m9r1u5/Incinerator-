@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: ["signing/**", "index.html", "version.js", "app.js", "demo.js", "panel.js", "tags.js", "styles.css", "manifest.json", "sw.js", "icons/**", ".github/workflows/build-apk.yml"]
+    paths: ["signing/**", "index.html", "version.js", "app.js", "demo.js", "panel.js", "photohelp.js", "tags.js", "styles.css", "manifest.json", "sw.js", "icons/**", ".github/workflows/build-apk.yml"]
   workflow_dispatch:
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
       - name: Prepare web files
         run: |
           mkdir -p apk/www/icons
-          cp index.html version.js app.js demo.js panel.js tags.js styles.css manifest.json sw.js apk/www/
+          cp index.html version.js app.js demo.js panel.js photohelp.js tags.js styles.css manifest.json sw.js apk/www/
           cp icons/* apk/www/icons/
           echo 'window.APP_BUILD = "${{ github.run_number }}";' > apk/www/version.js
 
@@ -35,7 +35,7 @@ jobs:
         working-directory: apk
         run: |
           npm init -y >/dev/null
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/share@6 @capacitor/filesystem@6 @capacitor/clipboard@6
           cat > capacitor.config.json <<'JSON'
           {
             "appId": "com.m9r1u5.incinerator",
