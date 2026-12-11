@@ -405,7 +405,66 @@
       var cmd = b(V[r[1]]), run = b(V[r[2]]);
       vh += '<tr class="' + (cmd === 1 && run === 0 ? "abn" : "") + '"><td><b>' + r[0] + '</b></td><td>' + onOff(cmd) + '</td><td>' + onOff(run) + '</td><td class="muted">' + esc(r[3]) + '</td></tr>';
     });
-    $("sub-valves").innerHTML = vh + '</table></div>';
+    vh += '</table></div>';
+
+    // Valve faults (FC54 "SUB_Valve_Pos": end-position monitoring, 10 s run time)
+    var vf = [
+      { n: "TO-CV2", id: "TO_CV2", out: "Q0_0", o: "I0_0", c: "I0_1", relay: "1K1", fuse: "1F1", sol: "XA2 11/1", sw: "G01008.30 (open) / G01008.31 (closed)", term: "XLEX 4/5 and 6/7", bar: "XA12 → K13 and XA13 → K14", role: "Line A, emergency route to atmosphere (flame arrester TO-FA3a). In automatic it opens only when TO-CV4 and TO-CV5 have both been closed for 10 s, or a line pressure switch (PISA 1008.10/20) picks up." },
+      { n: "TO-CV3", id: "TO_CV3", out: "Q0_1", o: "I0_2", c: "I0_3", relay: "2K1", fuse: "2F1", sol: "XA2 12/2", sw: "G01008.40 (open, crossed out on the drawing) / G01008.41 (closed)", term: "XLEX 8/9 and 10/11", bar: "XA14 → K15 and XA15 → K16", role: "Line B, emergency route to atmosphere (flame arrester TO-FA3b). Opens in automatic together with TO-CV2. Its network is not legible in the program printout; assumed to work like TO-CV2." },
+      { n: "TO-CV4", id: "TO_CV4", out: "Q0_4", o: "I0_4", c: "I0_5", relay: "5K1", fuse: "5F1", sol: "XA2 15/5", sw: "G01008.10 (open) / G01008.11 (closed)", term: "XLEX 12/13 and 14/15", bar: "XA16 → K17 and XA17 → K18", role: "Line 1 process gas valve to the furnace." },
+      { n: "TO-CV5", id: "TO_CV5", out: "Q0_5", o: "I0_6", c: "I0_7", relay: "6K1", fuse: "6F1", sol: "XA2 16/6", sw: "G01008.20 (open) / G01008.21 (closed)", term: "XLEX 16/17 and 18/19", bar: "XA18 → K19 and XA19 → K20", role: "Line 2 process gas valve to the furnace." }
+    ];
+    vh += '<div class="steps"><div class="steps-title">Valve faults ("TO-CVx Fault" on the panel)</div><div class="step info" style="display:block"><div class="where" style="color:var(--text);font-size:14px">' +
+      'The PLC drives each valve through one output and watches its open and closed limit switches. It raises the fault when: ' +
+      '<b>(1)</b> told to open and the open switch is not made within <b>10 s</b>; <b>(2)</b> told to close and the closed switch is not made within <b>10 s</b>; or <b>(3)</b> both switches are on at the same time (immediately, nearly always a limit-switch or cam problem). ' +
+      'On a fault the PLC switches the output off, puts the valve in <b>Manual</b> and drops the open command. <b>ACK</b> on the panel clears it only if the cause has gone, otherwise it comes straight back. ' +
+      'Quick test at the cabinet: the PLC output LED, the relay LED and the two limit-switch input LEDs must agree, and exactly one limit-switch LED should be on.</div></div></div>';
+    vf.forEach(function (x) {
+      var f = b(V[x.id + "_F"]), m = b(V[x.id + "_M"]), cmd = b(V[x.out]), o = b(V[x.o]), c = b(V[x.c]);
+      var both = o === 1 && c === 1, none = o === 0 && c === 0;
+      var base = T.VALVES.filter(function (v) { return v.id === x.id; })[0].base;
+      var arr = [
+        step(x.n + " fault", f == null ? null : f === 0, "DB251.DBX" + base + ".1", f === 1 ? "Fault latched: valve forced off and switched to Manual." : "No fault.", { fail: "Fault latched: valve forced off and switched to Manual." }),
+        step("Mode", m == null ? null : m === 0, "DB251.DBX" + (base + 2) + ".0", m === 1 ? "Manual: the valve does not follow the automatic logic until switched back on the panel." : "Automatic.", { info: true }),
+        step("Command (PLC output → relay " + x.relay + ")", cmd == null ? null : true, x.out.replace("_", "."), cmd === 1 ? "Output on: relay " + x.relay + " LED should be lit and the solenoid gets 24 V at " + x.sol + "." : "Output off: relay " + x.relay + " LED should be dark.", { info: true }),
+        step("Limit switches", (o == null || c == null) ? null : !(both || (none && f === 1)), x.o.replace("_", ".") + " / " + x.c.replace("_", "."),
+          both ? "BOTH switches on: check the switch box and cam (" + x.sw + ")." :
+          (o === 1 ? "Reports open." : (c === 1 ? "Reports closed." : "Neither switch on: valve between positions, or a switch/wiring fault.")) +
+          (cmd === 1 && o === 0 ? " Commanded open but not open." : "") + (cmd === 0 && c === 0 ? " Commanded closed but not closed." : ""))
+      ];
+      vh += stepsBlock(x.n + " · " + x.role, arr);
+      vh += '<div class="muted" style="margin:-6px 0 14px 4px">If it trips: watch the valve stroke while someone watches the LEDs. ' +
+        '<b>Valve does not move or moves slowly</b> → instrument air to the actuator, solenoid coil (24 V at ' + esc(x.sol) + ' when the output is on), relay ' + x.relay + ', fuse ' + x.fuse + '. ' +
+        '<b>Valve moves but the input LED does not follow</b> → limit switches ' + esc(x.sw) + ' (cam position, loose switch, water in the box), terminals ' + esc(x.term) + ', Ex barriers ' + esc(x.bar) + ' (their LEDs should follow the switches).</div>';
+    });
+
+    // Cabinet relay & fuse rail (photo 11 Dec 2026)
+    var relays = [
+      ["1K1", "Q0.0", "Valve TO-CV2 solenoid (fuse 1F1)"], ["2K1", "Q0.1", "Valve TO-CV3 solenoid (fuse 2F1)"],
+      ["3K1", "Q0.2", "Valve TO-P1a-CV1 solenoid (fuse 3F1)"], ["4K1", "Q0.3", "Valve TO-P1b-CV1 solenoid (fuse 4F1)"],
+      ["5K1", "Q0.4", "Valve TO-CV4 solenoid (fuse 5F1)"], ["6K1", "Q0.5", "Valve TO-CV5 solenoid (fuse 6F1)"],
+      ["7K1", "Q0.6", "Release burner (hardwired release chain)"],
+      ["8K1", "Q0.7", "Contactor: burner voltage (via Pilz KN1 13/14, X100 3/8)"],
+      ["9K1", "Q1.0", "Contactor: pump TO-P1a (via KN1 23/24, motor breaker 9Q1); running feedback I1.2"],
+      ["10K1", "Q1.1", "Contactor: pump TO-P1b (via KN1 33/34, motor breaker 10Q1); running feedback I1.3"],
+      ["11K1", "Q1.2", "Horn H64"], ["12K1", "Q1.3", "Reset safety temperature limiter (KFM A5 7/8)"],
+      ["13K1", "Q1.4", "Enable feed to the external installation"], ["14K1", "Q1.5", "Spare (X100 5/10)"],
+      ["15K1", "Q1.6", "GSM alarm modem"], ["16K1", "Q1.7", "Burner start (X100 7/12)"]
+    ];
+    vh += '<div class="steps"><div class="steps-title">Cabinet: relay rail (left to right)</div><div class="step info" style="display:block"><div class="where" style="color:var(--text);font-size:14px">' +
+      'Plug-in 24 V DC interface relays <b>1K1–7K1</b> (yellow LED = coil on), then ABB contactors <b>8K1, 9K1, 10K1</b> (AF09Z-30-10-21, 24–60 V coil), then relays <b>11K1–16K1</b>. ' +
+      'Each one is driven by a PLC output: if the PLC output LED is on but the relay LED is off, check the wire between them and the relay; if the relay LED is on but the device does not work, check the relay contact, its fuse and the field wiring.</div></div></div>';
+    vh += '<div class="tbl-wrap"><table class="stack"><tr><th>Relay</th><th>PLC output</th><th>State</th><th>Switches</th></tr>';
+    relays.forEach(function (r) {
+      vh += '<tr><td><b>' + r[0] + '</b></td><td class="mono">' + r[1] + '</td><td>' + onOff(b(V["Q" + r[1].slice(1).replace(".", "_")])) + '</td><td class="muted">' + esc(r[2]) + '</td></tr>';
+    });
+    vh += '</table></div>';
+    vh += '<div class="steps"><div class="steps-title">Cabinet: rail below the relays</div><div class="step info" style="display:block"><div class="where" style="color:var(--text);font-size:14px">' +
+      '<b>XT1</b> terminals 1–5 (E-stop reset pushbutton S1 is on XT1 3/4). Fuse terminals, left to right: <b>1F1–6F1</b> for the valve solenoids (1F1 TO-CV2, 2F1 TO-CV3, 3F1 TO-P1a-CV1, 4F1 TO-P1b-CV1, 5F1 TO-CV4, 6F1 TO-CV5), ' +
+      '<b>F13</b> oxygen analyser QIA 1008.51, <b>F14.1</b> furnace temperature TIA 1008.50 loop, <b>F14.2</b> stack temperature TICA 1008.52 loop. ' +
+      'A valve that will not move with its relay LED on: check its fuse first. On the right is a Finder 60.13 relay (24 V DC coil); its function is not on the drawings we have, so check its label.</div></div></div>';
+
+    $("sub-valves").innerHTML = vh;
 
     // synoptic words
     var sh = "";
